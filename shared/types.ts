@@ -70,6 +70,7 @@ export interface KhataEntry {
   description: string;
   items: BillLineItem[];
   totalAmount: number;
+  paidAmount?: number;
   gstTotal?: number;
   profitAmount: number;
   date: string; // YYYY-MM-DD

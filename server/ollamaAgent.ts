@@ -61,6 +61,9 @@ export async function parseVoiceCommand(
   context: VoiceParseContext,
 ): Promise<VoiceParseResult> {
   const cleanTranscript = transcript.trim();
+  const mathResult = parseMathCommand(cleanTranscript, context);
+  if (mathResult) return mathResult;
+
   const status = await getOllamaStatus();
 
   if (status.available && status.activeModel) {
@@ -169,14 +172,26 @@ export function evaluateSpokenMath(input: string): { expression: string; result:
   const normalized = input
     .toLowerCase()
     .replace(/kitna hua|kitna|total|calculate|hisab|batao|equals|=/g, '')
+    .replace(/[×✕]/g, '*')
+    .replace(/[÷]/g, '/')
+    .replace(/[−–]/g, '-')
+    .replace(/(\d)\s*x\s*(?=\d)/g, '$1*')
     .replace(/\b(into|guna|times|x|multiply by)\b/g, '*')
     .replace(/\b(plus|jod|add)\b/g, '+')
     .replace(/\b(minus|ghata|less)\b/g, '-')
-    .replace(/\b(divide|divided by|bhag)\b/g, '/')
-    .replace(/[^0-9+\-*/().\s]/g, ' ')
+    .replace(/\b(divide by|divided by|divide|bhag)\b/g, '/')
+    .replace(/\b(rupees?|rs)\b\.?/g, ' ')
+    .replace(/,/g, '')
+    .replace(/[^0-9a-z+\-*/().\s]/g, ' ')
     .trim();
 
-  if (!normalized || !/\d/.test(normalized) || !/[+\-*/]/.test(normalized)) {
+  if (
+    !normalized ||
+    /[a-z]/.test(normalized) ||
+    /\d\s+\d/.test(normalized) ||
+    !/\d/.test(normalized) ||
+    !/[+\-*/]/.test(normalized)
+  ) {
     return null;
   }
 
@@ -192,6 +207,25 @@ export function evaluateSpokenMath(input: string): { expression: string; result:
     return null;
   }
   return null;
+}
+
+function parseMathCommand(
+  transcript: string,
+  context: VoiceParseContext,
+): VoiceParseResult | null {
+  if (context.mode === 'onboarding' || context.mode === 'staff_learn') return null;
+
+  const math = evaluateSpokenMath(transcript);
+  if (!math || /kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(transcript)) return null;
+
+  return {
+    intent: 'calculate',
+    engine: 'fallback',
+    transcript,
+    englishSummary: `${math.expression} = ${math.result}`,
+    confidence: 0.94,
+    data: { expression: math.expression, calcResult: math.result },
+  };
 }
 
 const HINDI_ENGLISH_DICT: Record<string, string> = {
@@ -344,17 +378,8 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   }
 
   // 3. Voice Calculator
-  const math = evaluateSpokenMath(transcript);
-  if (math && !/kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(lower)) {
-    return {
-      intent: 'calculate',
-      engine: 'fallback',
-      transcript,
-      englishSummary: `${math.expression} = ${math.result}`,
-      confidence: 0.94,
-      data: { expression: math.expression, calcResult: math.result },
-    };
-  }
+  const mathResult = parseMathCommand(transcript, context);
+  if (mathResult) return mathResult;
 
   // 4. Inventory Add
   if (/stock|inventory|add kar|jod do|godown/i.test(lower) && !/udhaar|bill|site/i.test(lower)) {

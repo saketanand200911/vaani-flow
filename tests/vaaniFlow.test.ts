@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../server/index.ts';
 import { resetDbForTests } from '../server/db.ts';
-import { evaluateSpokenMath, fallbackParse } from '../server/ollamaAgent.ts';
+import { evaluateSpokenMath, fallbackParse, parseVoiceCommand } from '../server/ollamaAgent.ts';
 
 process.env.VAANI_IN_MEMORY_DB = '1';
 
@@ -11,6 +11,23 @@ test('Voice calculator evaluates spoken Hinglish math accurately', () => {
   const res = evaluateSpokenMath('450 into 12 plus 300 kitna hua?');
   assert.ok(res);
   assert.equal(res.result, 5700);
+});
+
+test('Typed calculator handles common operators and currency without parsing item descriptions', () => {
+  assert.equal(evaluateSpokenMath('450 × 12 + 300')?.result, 5700);
+  assert.equal(evaluateSpokenMath('₹1,250 + 75')?.result, 1325);
+  assert.equal(evaluateSpokenMath('100 divided by 4')?.result, 25);
+  assert.equal(evaluateSpokenMath('2 apples + 3'), null);
+});
+
+test('Typed calculations use deterministic math before the voice model', async () => {
+  const result = await parseVoiceCommand('450 × 12 + 300', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'English',
+  });
+  assert.equal(result.intent, 'calculate');
+  assert.equal(result.data.calcResult, 5700);
 });
 
 test('Fallback parser handles Shopkeeper billing, Field Worker site materials, and Staff Learning', () => {
@@ -132,6 +149,65 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     });
     const khataData = (await khataRes.json()) as { entries: unknown[] };
     assert.equal(khataData.entries.length, 1);
+
+    const beforeCreditRes = await fetch(`${baseUrl}/api/khata`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const beforeCredit = (await beforeCreditRes.json()) as {
+      summary: { totalUdhaar: number };
+    };
+
+    const creditRes = await fetch(`${baseUrl}/api/khata`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ type: 'udhaar', customerName: 'Meena', totalAmount: 100 }),
+    });
+    const { entry: credit } = (await creditRes.json()) as { entry: { id: string; totalAmount: number } };
+
+    const partialPaymentRes = await fetch(`${baseUrl}/api/khata/${credit.id}/payment`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 35 }),
+    });
+    const { entry: partiallyPaid } = (await partialPaymentRes.json()) as {
+      entry: { paidAmount: number };
+    };
+    assert.equal(partialPaymentRes.status, 200);
+    assert.equal(partiallyPaid.paidAmount, 35);
+
+    const partiallyPaidKhataRes = await fetch(`${baseUrl}/api/khata`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const partiallyPaidKhata = (await partiallyPaidKhataRes.json()) as {
+      summary: { totalUdhaar: number };
+    };
+    assert.equal(partiallyPaidKhata.summary.totalUdhaar, beforeCredit.summary.totalUdhaar + 65);
+
+    const overpaymentRes = await fetch(`${baseUrl}/api/khata/${credit.id}/payment`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 66 }),
+    });
+    assert.equal(overpaymentRes.status, 400);
+
+    const finalPaymentRes = await fetch(`${baseUrl}/api/khata/${credit.id}/payment`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: 65 }),
+    });
+    const { entry: fullyPaid } = (await finalPaymentRes.json()) as {
+      entry: { paidAmount: number };
+    };
+    assert.equal(finalPaymentRes.status, 200);
+    assert.equal(fullyPaid.paidAmount, 100);
+
+    const paidKhataRes = await fetch(`${baseUrl}/api/khata`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const paidKhata = (await paidKhataRes.json()) as {
+      summary: { totalUdhaar: number };
+    };
+    assert.equal(paidKhata.summary.totalUdhaar, beforeCredit.summary.totalUdhaar);
 
     // 5. Add Staff SOP
     const sopRes = await fetch(`${baseUrl}/api/sops`, {

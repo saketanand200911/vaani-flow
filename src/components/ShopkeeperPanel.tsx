@@ -42,6 +42,7 @@ export default function ShopkeeperPanel({
   const lowStockItems = inventory.filter((i) => i.stock <= i.lowStockThreshold);
 
   async function handleQuickCalc() {
+    setCalcResult(null);
     if (!calcExpr.trim()) return;
     const res = await apiFetch<{ data: { calcResult?: number; expression?: string } }>(
       '/api/voice/parse',
@@ -50,9 +51,12 @@ export default function ShopkeeperPanel({
         body: JSON.stringify({ transcript: calcExpr, mode: 'workspace' }),
       },
     );
-    if (res.data.calcResult !== undefined) {
-      setCalcResult(res.data.calcResult);
-    }
+    setCalcResult(res.data.calcResult ?? null);
+  }
+
+  function updateCalcExpr(value: string) {
+    setCalcExpr(value);
+    setCalcResult(null);
   }
 
   async function addCalcToKhata() {
@@ -146,8 +150,8 @@ export default function ShopkeeperPanel({
                 <VoiceInput
                   type="text"
                   value={calcExpr}
-                  onChange={(e) => setCalcExpr(e.target.value)}
-                  onVoiceValue={(v) => setCalcExpr(v)}
+                  onChange={(e) => updateCalcExpr(e.target.value)}
+                  onVoiceValue={updateCalcExpr}
                   onKeyDown={(e) => e.key === 'Enter' && handleQuickCalc()}
                   placeholder="Speak or type: 450 into 12 plus 300"
                 />
@@ -291,7 +295,18 @@ export default function ShopkeeperPanel({
                         ? k.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')
                         : k.description}
                     </td>
-                    <td className="py-2.5 pr-3 text-right font-bold text-slate-900">₹{k.totalAmount}</td>
+                    <td className="py-2.5 pr-3 text-right font-bold text-slate-900">
+                      ₹{k.totalAmount}
+                      {k.type === 'udhaar' && (
+                        <div className="text-[11px] font-medium text-slate-500">
+                          Paid ₹{k.paidAmount ?? 0} · Remaining ₹
+                          {Math.max(
+                            0,
+                            Math.round((k.totalAmount - (k.paidAmount ?? 0)) * 100) / 100,
+                          )}
+                        </div>
+                      )}
+                    </td>
                     <td className="py-2.5 text-right font-semibold text-emerald-700">
                       +₹{k.profitAmount}
                     </td>
