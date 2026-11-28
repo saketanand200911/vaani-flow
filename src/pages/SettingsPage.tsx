@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../api/client';
 import { ALL_MODULES, SUPPORTED_LANGUAGES, TRADE_PRESETS } from '../../shared/tradeConfig';
 import type { ModuleId, SupportedLanguage, UserProfile, UserRole } from '../../shared/types';
-import Navbar from '../components/Navbar';
+import AppShell from '../components/AppShell';
 import { VoiceInput } from '../components/VoiceInput';
 import { UI_TEXT } from '../i18n/translations';
 
@@ -37,22 +37,21 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <Navbar />
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+    <AppShell>
+      <div className="mx-auto max-w-3xl space-y-4">
         <button
           type="button"
           onClick={() => navigate('/dashboard')}
-          className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+          className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[#777F77] hover:text-[#202820]"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> {t.backToHome}
         </button>
 
-        <form onSubmit={handleSave} className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h1 className="text-xl font-extrabold text-slate-900">{t.customizeWorkspace}</h1>
+        <form onSubmit={handleSave} className="vf-card space-y-6 p-5 sm:p-6">
+          <h1 className="vf-page-title font-extrabold text-[#202820]">{t.customizeWorkspace}</h1>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Business / Worker Name</label>
+            <label className="mb-1 block text-xs font-bold text-[#202820]">Business / Worker Name</label>
             <VoiceInput
               type="text"
               value={businessName}
@@ -63,7 +62,7 @@ export default function SettingsPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Role</label>
+              <label className="mb-1 block text-xs font-bold text-[#202820]">Role</label>
               <select
                 value={role}
                 onChange={(e) => {
@@ -72,7 +71,7 @@ export default function SettingsPage() {
                   setSubCategory(TRADE_PRESETS[next].subCategories[0]);
                   setModules(TRADE_PRESETS[next].defaultModules);
                 }}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                className="min-h-[42px] w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2.5 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
               >
                 <option value="shopkeeper">Shopkeeper</option>
                 <option value="wholesaler">Wholesaler</option>
@@ -80,11 +79,11 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Sub-Category</label>
+              <label className="mb-1 block text-xs font-bold text-[#202820]">Sub-Category</label>
               <select
                 value={subCategory}
                 onChange={(e) => setSubCategory(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                className="min-h-[42px] w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2.5 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
               >
                 {TRADE_PRESETS[role].subCategories.map((sub) => (
                   <option key={sub} value={sub}>{sub}</option>
@@ -92,11 +91,11 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Voice Language</label>
+              <label className="mb-1 block text-xs font-bold text-[#202820]">Voice Language</label>
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                className="min-h-[42px] w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2.5 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
               >
                 {SUPPORTED_LANGUAGES.map((l) => (
                   <option key={l} value={l}>{l}</option>
@@ -106,7 +105,7 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-bold text-slate-700">Active Modules</label>
+            <label className="mb-2 block text-xs font-bold text-[#202820]">Active Modules</label>
             <div className="grid gap-2.5 sm:grid-cols-2">
               {ALL_MODULES.map((m) => {
                 const active = modules.includes(m.id);
@@ -115,20 +114,22 @@ export default function SettingsPage() {
                     key={m.id}
                     type="button"
                     onClick={() => toggleModule(m.id)}
-                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-left text-xs ${
-                      active ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200'
+                    className={`flex min-h-[56px] items-start gap-2.5 rounded-xl border p-3 text-left text-xs transition ${
+                      active
+                        ? 'border-[#252923] bg-[#F7F8F5]'
+                        : 'border-[#E5E8E2] bg-white hover:border-[#668875]'
                     }`}
                   >
                     <div
                       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded ${
-                        active ? 'bg-blue-600 text-white' : 'border border-slate-300'
+                        active ? 'bg-[#294B38] text-white' : 'border border-[#DCE9DD]'
                       }`}
                     >
                       {active && <Check className="h-3 w-3" />}
                     </div>
                     <div>
-                      <div className="font-bold text-slate-900">{m.label}</div>
-                      <div className="text-slate-500">{m.description}</div>
+                      <div className="font-bold text-[#202820]">{m.label}</div>
+                      <div className="text-[#777F77]">{m.description}</div>
                     </div>
                   </button>
                 );
@@ -138,13 +139,13 @@ export default function SettingsPage() {
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#294B38] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#203D2D]"
           >
             <Save className="h-4 w-4" />
             {saved ? t.saved : t.saveChanges}
           </button>
         </form>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

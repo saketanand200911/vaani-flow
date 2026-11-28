@@ -18,8 +18,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm font-semibold text-slate-500">
-        Loading Vaani Flow...
+      <div className="flex min-h-screen items-center justify-center bg-white text-sm font-semibold text-[#777F77]">
+        Loading VaaniFlow...
       </div>
     );
   }

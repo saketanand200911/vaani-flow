@@ -1,14 +1,55 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Mic, MicOff, X, Send, CheckCircle2, FileDown, Sparkles, Zap } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Mic, MicOff, X, Send, CheckCircle2, FileDown, Sparkles, ArrowRight, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../api/client';
 import { useSpeechInput } from '../voice/useSpeechInput';
 import type { FieldInvoice, KhataEntry, VoiceParseResult } from '../../shared/types';
 import { downloadEnglishInvoicePdf, downloadKhataBillPdf } from '../utils/pdfGenerator';
 import { UI_TEXT } from '../i18n/translations';
+import VoiceSignatureOrb, { type VoiceOrbState } from './VoiceSignatureOrb';
 
-export default function FloatingVoiceOrb() {
+function previewPublicVoiceCommand(text: string): {
+  summary: string;
+  calc?: string;
+  navigateHref?: string;
+} {
+  const lower = text.toLowerCase();
+  if (/feature|capabilit/i.test(lower)) {
+    return { summary: 'Jumping to Features section.', navigateHref: '#features' };
+  }
+  if (/how it works|step/i.test(lower)) {
+    return { summary: 'Showing How VaaniFlow Works.', navigateHref: '#how-it-works' };
+  }
+  if (/business|kirana|wholesal|field|plumber/i.test(lower) && !/\d/.test(lower)) {
+    return { summary: 'Showing supported Business types.', navigateHref: '#businesses' };
+  }
+  const mathMatch = lower.match(/(\d+)\s*(?:into|x|\*)\s*(\d+)(?:\s*(?:plus|\+)\s*(\d+))?/i);
+  if (mathMatch) {
+    const a = Number(mathMatch[1]);
+    const b = Number(mathMatch[2]);
+    const c = Number(mathMatch[3] || 0);
+    const total = a * b + c;
+    return {
+      summary: `Voice Calculator: ${a} × ${b}${c ? ` + ${c}` : ''} = ₹${total}`,
+      calc: `${a} × ${b}${c ? ` + ${c}` : ''} = ₹${total}`,
+    };
+  }
+  if (/udhaar|bill|aata|atta|jeera|kilo|maggi|stock/i.test(lower)) {
+    return {
+      summary: `Previewed command: "${text}". Sign in or start free to save live bills, stock, and khata entries.`,
+    };
+  }
+  return {
+    summary: `Heard "${text}". Start free with Voice AI to run live billing, inventory, and khatabook commands.`,
+  };
+}
+
+export default function FloatingVoiceOrb({
+  hasBottomNav = true,
+}: {
+  hasBottomNav?: boolean;
+}) {
   const { user, voiceLang, uiLang, setUiLang } = useAuth();
   const t = UI_TEXT[uiLang];
   const navigate = useNavigate();
@@ -18,11 +59,21 @@ export default function FloatingVoiceOrb() {
   const [transcript, setTranscript] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<VoiceParseResult | null>(null);
+  const [publicSummary, setPublicSummary] = useState<{ summary: string; calc?: string } | null>(null);
   const [savedBill, setSavedBill] = useState<KhataEntry | null>(null);
   const [savedInvoice, setSavedInvoice] = useState<FieldInvoice | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const { listening, startListening, stopListening, speakText } = useSpeechInput(voiceLang);
+  const { listening, speaking, startListening, stopListening, speakText } =
+    useSpeechInput(voiceLang);
+
+  const orbState: VoiceOrbState = listening
+    ? 'listening'
+    : busy
+      ? 'processing'
+      : speaking
+        ? 'speaking'
+        : 'idle';
 
   const executeResult = useCallback(
     async (parsed: VoiceParseResult) => {
@@ -94,6 +145,19 @@ export default function FloatingVoiceOrb() {
       setStatusMsg(null);
       setSavedBill(null);
       setSavedInvoice(null);
+      setPublicSummary(null);
+
+      if (!user) {
+        const publicResult = previewPublicVoiceCommand(text);
+        if (publicResult.navigateHref && typeof document !== 'undefined') {
+          document.querySelector(publicResult.navigateHref)?.scrollIntoView({ behavior: 'smooth' });
+        }
+        setPublicSummary({ summary: publicResult.summary, calc: publicResult.calc });
+        speakText(publicResult.summary);
+        setBusy(false);
+        return;
+      }
+
       try {
         const parsed = await apiFetch<VoiceParseResult>('/api/voice/parse', {
           method: 'POST',
@@ -116,7 +180,7 @@ export default function FloatingVoiceOrb() {
         setBusy(false);
       }
     },
-    [autoExecute, executeResult, speakText, transcript],
+    [autoExecute, executeResult, speakText, transcript, user],
   );
 
   const triggerOrbListen = useCallback(() => {
@@ -124,7 +188,7 @@ export default function FloatingVoiceOrb() {
     if (listening) {
       stopListening();
     } else {
-      startListening((t) => setTranscript(t), {
+      startListening((txt) => setTranscript(txt), {
         onFinal: (finalText) => runVoiceCommand(finalText, true),
       });
     }
@@ -142,38 +206,43 @@ export default function FloatingVoiceOrb() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [triggerOrbListen]);
 
-  if (!user) return null;
-
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div
+      className={`fixed right-4 z-50 flex flex-col items-end gap-3 md:bottom-6 md:right-6 ${
+        hasBottomNav ? 'bottom-20' : 'bottom-5'
+      }`}
+    >
       {open && (
-        <div className="w-[350px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
-          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+        <div className="w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#252923] bg-white p-4 shadow-[0_24px_48px_-16px_rgba(32,40,32,0.24)]">
+          <div className="mb-3 flex items-center justify-between border-b border-[#E5E8E2] pb-2">
             <div className="flex items-center gap-2">
-              <span className={`h-2.5 w-2.5 rounded-full ${listening ? 'bg-red-500' : 'bg-emerald-500'}`} />
-              <span className="text-sm font-extrabold text-slate-900">{t.voiceAssistant}</span>
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+              <span className={`h-2.5 w-2.5 rounded-full ${listening ? 'bg-red-500' : 'bg-[#668875]'}`} />
+              <span className="text-sm font-extrabold text-[#202820]">{t.voiceAssistant}</span>
+              <span className="rounded-full bg-[#F7F8F5] px-2 py-0.5 text-[11px] font-semibold text-[#294B38]">
                 {voiceLang}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setAutoExecute((p) => !p)}
-                title="Auto-Execute hands-free without clicking Confirm"
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  autoExecute ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                <Zap className="h-3 w-3" /> {autoExecute ? 'Auto ON' : 'Manual'}
-              </button>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => setAutoExecute((p) => !p)}
+                  title="Auto-Execute hands-free without clicking Confirm"
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    autoExecute ? 'bg-[#DCE9DD] text-[#294B38]' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  <Zap className="h-3 w-3" /> {autoExecute ? 'Auto' : 'Manual'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   setOpen(false);
                   if (listening) stopListening();
                 }}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Close voice assistant"
+                className="rounded-lg p-1 text-[#777F77] hover:bg-[#F7F8F5] hover:text-[#202820]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -184,8 +253,8 @@ export default function FloatingVoiceOrb() {
             <button
               type="button"
               onClick={triggerOrbListen}
-              className={`shrink-0 rounded-xl px-3 py-2 text-white ${
-                listening ? 'voice-pulse bg-red-600' : 'bg-blue-600 hover:bg-blue-700'
+              className={`min-h-[40px] shrink-0 rounded-xl px-3 py-2 text-white transition ${
+                listening ? 'voice-pulse bg-[#203D2D]' : 'bg-[#294B38] hover:bg-[#203D2D]'
               }`}
             >
               {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -196,34 +265,53 @@ export default function FloatingVoiceOrb() {
               onChange={(e) => setTranscript(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && runVoiceCommand(undefined, true)}
               placeholder={t.tapToSpeak}
-              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none"
+              className="min-h-[40px] flex-1 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-2 text-xs text-[#202820] focus:border-[#668875] focus:bg-white focus:outline-none"
             />
             <button
               type="button"
               disabled={busy || !transcript.trim()}
               onClick={() => runVoiceCommand(undefined, true)}
-              className="rounded-xl bg-slate-900 px-3 py-2 text-white hover:bg-slate-800 disabled:opacity-50"
+              className="min-h-[40px] rounded-xl bg-[#294B38] px-3 py-2 text-white hover:bg-[#203D2D] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500">
-            <Sparkles className="h-3 w-3 text-blue-600" />
-            Shortcut: <strong>Alt+V</strong> • Say &ldquo;Khatabook kholo&rdquo;, &ldquo;2 Hide &amp; Seek&rdquo;, or &ldquo;PDF download karo&rdquo;
+          <p className="mt-2 flex items-center gap-1 text-[11px] text-[#777F77]">
+            <Sparkles className="h-3 w-3 text-[#668875]" />
+            {user
+              ? 'Alt+V • Speak hisab, bill, udhaar, or "Khatabook kholo".'
+              : 'Try saying "450 into 12 plus 300" or "Show features".'}
           </p>
 
+          {publicSummary && (
+            <div className="mt-3 space-y-2 rounded-xl border border-[#252923] bg-[#F7F8F5] p-3 text-xs">
+              <div className="font-bold text-[#294B38]">{publicSummary.summary}</div>
+              {publicSummary.calc && (
+                <div className="rounded-lg border border-[#E5E8E2] bg-white p-2 text-sm font-extrabold text-[#202820]">
+                  {publicSummary.calc}
+                </div>
+              )}
+              <Link
+                to="/auth?mode=register"
+                className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] px-3 py-2 text-xs font-bold text-white hover:bg-[#203D2D]"
+              >
+                Open Full Voice Workspace <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+
           {preview && (
-            <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs">
-              <div className="font-bold text-blue-900">{preview.englishSummary}</div>
+            <div className="mt-3 rounded-xl border border-[#252923] bg-[#F7F8F5] p-3 text-xs">
+              <div className="font-bold text-[#294B38]">{preview.englishSummary}</div>
               {preview.data.calcResult !== undefined && (
-                <div className="mt-1.5 text-base font-extrabold text-blue-700">
+                <div className="mt-1.5 text-base font-extrabold text-[#294B38]">
                   {preview.data.expression} = {preview.data.calcResult}
                 </div>
               )}
-              {preview.data.answer && <p className="mt-1.5 text-slate-700">{preview.data.answer}</p>}
+              {preview.data.answer && <p className="mt-1.5 text-[#202820]">{preview.data.answer}</p>}
               {preview.data.items && preview.data.items.length > 0 && (
-                <ul className="mt-2 space-y-1 rounded-lg bg-white p-2">
+                <ul className="mt-2 space-y-1 rounded-lg border border-[#E5E8E2] bg-white p-2">
                   {preview.data.items.map((item, i) => (
                     <li key={i} className="flex justify-between">
                       <span>
@@ -239,7 +327,7 @@ export default function FloatingVoiceOrb() {
                   type="button"
                   disabled={busy}
                   onClick={() => executeResult(preview)}
-                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                  className="mt-2.5 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2 text-xs font-bold text-white hover:bg-[#203D2D]"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" /> {t.confirmSave}
                 </button>
@@ -248,26 +336,26 @@ export default function FloatingVoiceOrb() {
           )}
 
           {statusMsg && (
-            <div className="mt-2.5 rounded-xl bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-700">
+            <div className="mt-2.5 rounded-xl border border-[#DCE9DD] bg-[#F7F8F5] p-2.5 text-xs font-semibold text-[#294B38]">
               {statusMsg}
             </div>
           )}
 
-          {savedBill && (
+          {savedBill && user && (
             <button
               type="button"
               onClick={() => downloadKhataBillPdf(savedBill, user.businessName)}
-              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
+              className="mt-2 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2.5 text-xs font-bold text-white hover:bg-[#203D2D]"
             >
               <FileDown className="h-4 w-4" /> {t.downloadBillPdf} (₹{savedBill.totalAmount})
             </button>
           )}
 
-          {savedInvoice && (
+          {savedInvoice && user && (
             <button
               type="button"
               onClick={() => downloadEnglishInvoicePdf(savedInvoice, user.businessName)}
-              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700"
+              className="mt-2 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2.5 text-xs font-bold text-white hover:bg-[#203D2D]"
             >
               <FileDown className="h-4 w-4" /> Download Invoice #{savedInvoice.invoiceNumber}
             </button>
@@ -275,17 +363,12 @@ export default function FloatingVoiceOrb() {
         </div>
       )}
 
-      {/* Gol (Circular) Voice Assistant Button */}
-      <button
-        type="button"
+      <VoiceSignatureOrb
+        state={orbState}
+        size="sm"
         onClick={triggerOrbListen}
-        title="Activate Hands-Free Voice Assistant (Alt+V)"
-        className={`flex h-16 w-16 items-center justify-center rounded-full text-white shadow-2xl transition hover:scale-105 ${
-          listening ? 'voice-pulse bg-red-600' : 'bg-blue-600 hover:bg-blue-700'
-        }`}
-      >
-        {listening ? <MicOff className="h-7 w-7" /> : <Mic className="h-7 w-7" />}
-      </button>
+        ariaLabel="Activate Voice Assistant (Alt+V)"
+      />
     </div>
   );
 }

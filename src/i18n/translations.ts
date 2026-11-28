@@ -46,7 +46,7 @@ const EN = {
   startVoice: 'Start Free with Voice',
   tryDemo: 'Try Live Demo',
   whoForTitle: 'One Platform. Adapts to Every Indian Trade.',
-  whoForSub: 'Speak your profession during onboarding — Vaani Flow customizes your workspace automatically.',
+  whoForSub: 'Speak your profession during onboarding — VaaniFlow customizes your workspace automatically.',
   shopkeepers: 'Shopkeepers',
   shopkeepersDesc: 'Kirana, hardware, medical, garments — rush-hour voice billing, stock alerts & Khatabook.',
   wholesalers: 'Wholesalers',

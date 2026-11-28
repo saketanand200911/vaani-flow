@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Mic, Settings, LogOut, Cpu, Menu, X } from 'lucide-react';
+import { LogOut, Cpu, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import MicControlsBar from './MicControlsBar';
 import VaaniLogo from './VaaniLogo';
@@ -39,15 +39,14 @@ export default function Navbar({
         ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-[#E3EBE3] bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
-          <Link to="/dashboard" className="flex items-center gap-2">
+          <Link to="/dashboard" className="flex items-center gap-2.5">
             <VaaniLogo size={32} />
-            <span className="text-lg font-extrabold text-slate-900">Vaani Flow</span>
+            <span className="text-lg font-extrabold tracking-tight text-[#202820]">VaaniFlow</span>
           </Link>
 
-          {/* Desktop Top Nav Links */}
           <nav className="ml-4 hidden items-center gap-1 lg:flex">
             {navLinks.map((item) => {
               const active = location.pathname === item.to;
@@ -57,8 +56,8 @@ export default function Navbar({
                   to={item.to}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-[#294B38] text-white'
+                      : 'text-[#777F77] hover:bg-[#F4F7F2] hover:text-[#202820]'
                   }`}
                 >
                   {item.label}
@@ -68,17 +67,18 @@ export default function Navbar({
           </nav>
         </div>
 
-        {/* Desktop Right Controls */}
         <div className="hidden items-center gap-2.5 lg:flex">
           <MicControlsBar />
           {ollamaOnline !== undefined && (
             <div
               title={ollamaOnline ? `Ollama (${ollamaModel})` : 'Fallback Engine'}
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                ollamaOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                ollamaOnline
+                  ? 'bg-[#DCE9DD]/80 text-[#294B38]'
+                  : 'bg-[#F4F7F2] text-[#777F77]'
               }`}
             >
-              <Cpu className="h-3.5 w-3.5" />
+              <Cpu className="h-3.5 w-3.5 text-[#668875]" />
               {ollamaOnline ? ollamaModel || 'Ollama' : 'Fallback'}
             </div>
           )}
@@ -88,27 +88,25 @@ export default function Navbar({
               logout();
               navigate('/');
             }}
-            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-red-50 hover:text-red-600"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#777F77] transition hover:bg-[#F4F7F2] hover:text-[#202820]"
           >
             <LogOut className="h-3.5 w-3.5" />
             {t.logout}
           </button>
         </div>
 
-        {/* Mobile Hamburger Button */}
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-label="Toggle menu"
-          className="inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 lg:hidden"
+          className="inline-flex items-center justify-center rounded-xl border border-[#DCE9DD] p-2 text-[#202820] hover:bg-[#F4F7F2] lg:hidden"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
-      {/* Mobile Hamburger Drawer */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
+        <div className="border-t border-[#E3EBE3] bg-white px-4 py-4 lg:hidden">
           <div className="mb-4">
             <MicControlsBar />
           </div>
@@ -121,7 +119,7 @@ export default function Navbar({
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
                   className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                    active ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+                    active ? 'bg-[#294B38] text-white' : 'text-[#202820] hover:bg-[#F4F7F2]'
                   }`}
                 >
                   {item.label}
@@ -135,7 +133,7 @@ export default function Navbar({
                 logout();
                 navigate('/');
               }}
-              className="mt-2 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
+              className="mt-2 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-red-700 hover:bg-red-50"
             >
               <LogOut className="h-4 w-4" /> {t.logout}
             </button>

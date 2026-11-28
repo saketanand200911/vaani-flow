@@ -9,7 +9,7 @@ export function downloadEnglishInvoicePdf(invoice: FieldInvoice, businessName: s
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text(businessName || 'Vaani Flow Services', 14, y);
+  doc.text(businessName || 'VaaniFlow Services', 14, y);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text(`Invoice #: ${invoice.invoiceNumber}`, 150, y);
@@ -83,7 +83,7 @@ export function downloadKhataBillPdf(entry: KhataEntry, businessName: string) {
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text(businessName || 'Vaani Flow Store', 14, y);
+  doc.text(businessName || 'VaaniFlow Store', 14, y);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text(`Bill #: ${entry.id.toUpperCase()}`, 148, y);

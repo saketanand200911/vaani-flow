@@ -1,23 +1,36 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  IndianRupee,
-  BookOpen,
-  TrendingUp,
   AlertTriangle,
-  Calculator,
-  Package,
-  Wrench,
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  ClipboardList,
   FileText,
   GraduationCap,
-  ArrowRight,
-  ClipboardList,
+  IndianRupee,
+  Package,
+  Plus,
+  Receipt,
+  TrendingUp,
+  Wrench,
 } from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import type { FieldInvoice, InventoryItem, KhataEntry, SiteMaterial } from '../../shared/types';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import Navbar from '../components/Navbar';
+import AppShell from '../components/AppShell';
 import VoiceCommandBar from '../components/VoiceCommandBar';
+import HeroSculpture3D from '../components/HeroSculpture3D';
+import { InteractiveTiltCard } from '../components/InteractiveTiltCard';
 import { UI_TEXT } from '../i18n/translations';
 
 export default function DashboardPage() {
@@ -64,195 +77,599 @@ export default function DashboardPage() {
     return () => window.removeEventListener('vaani:data-updated', handler);
   }, [loadData]);
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const monthPrefix = todayStr.slice(0, 7);
+
+  const todaysSales = useMemo(
+    () =>
+      khata
+        .filter((k) => k.date === todayStr && (k.type === 'sale' || k.type === 'udhaar'))
+        .reduce((sum, k) => sum + k.totalAmount, 0),
+    [khata, todayStr],
+  );
+
+  const monthlyRevenue = useMemo(
+    () =>
+      khata
+        .filter((k) => k.date.startsWith(monthPrefix) && (k.type === 'sale' || k.type === 'udhaar'))
+        .reduce((sum, k) => sum + k.totalAmount, 0),
+    [khata, monthPrefix],
+  );
+
+  const monthlyBilled = useMemo(
+    () =>
+      invoices
+        .filter((inv) => inv.date.startsWith(monthPrefix))
+        .reduce((sum, inv) => sum + inv.totalAmount, 0),
+    [invoices, monthPrefix],
+  );
+
+  const chartData = useMemo(() => {
+    const byDate = new Map<string, { date: string; revenue: number; profit: number }>();
+
+    if (user?.role === 'field_worker') {
+      invoices.forEach((inv) => {
+        const cur = byDate.get(inv.date) ?? { date: inv.date, revenue: 0, profit: 0 };
+        cur.revenue += inv.totalAmount;
+        cur.profit += Math.round(inv.totalAmount * 0.65);
+        byDate.set(inv.date, cur);
+      });
+    } else {
+      khata.forEach((k) => {
+        if (k.type !== 'sale' && k.type !== 'udhaar') return;
+        const cur = byDate.get(k.date) ?? { date: k.date, revenue: 0, profit: 0 };
+        cur.revenue += k.totalAmount;
+        cur.profit += k.profitAmount;
+        byDate.set(k.date, cur);
+      });
+    }
+
+    return Array.from(byDate.values())
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-10)
+      .map((row) => ({ ...row, label: row.date.slice(5) }));
+  }, [khata, invoices, user?.role]);
+
   if (!user) return null;
 
-  const lowStockCount = inventory.filter((i) => i.stock <= i.lowStockThreshold).length;
+  const outOfStockCount = inventory.filter((i) => i.stock <= 0).length;
+  const lowStockCount = inventory.filter((i) => i.stock > 0 && i.stock <= i.lowStockThreshold).length;
+  const availableCount = inventory.filter((i) => i.stock > i.lowStockThreshold).length;
+
   const uniqueSites = new Set(materials.map((m) => m.siteName)).size;
   const pendingMaterials = materials.filter((m) => m.status !== 'done').length;
   const totalBilled = invoices.reduce((s, i) => s + i.totalAmount, 0);
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
-      <Navbar ollamaOnline={ollamaStatus.available} ollamaModel={ollamaStatus.activeModel} />
-
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">{user.businessName}</h1>
-          <p className="text-xs text-slate-500">
-            {t.home} • {user.name} ({user.subCategory})
-          </p>
+    <AppShell
+      ollamaOnline={ollamaStatus.available}
+      ollamaModel={ollamaStatus.activeModel}
+      backgroundSlot={
+        <div aria-hidden="true" className="vf-ambient-3d">
+          <HeroSculpture3D variant="ambient" className="h-full w-full" />
         </div>
-
-        <VoiceCommandBar role={user.role} language={voiceLang} onExecuted={() => loadData()} />
-
-        {/* Clean Overview KPIs */}
-        {user.role === 'field_worker' ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.activeSites}</span>
-                <Wrench className="h-4 w-4 text-blue-600" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold">{uniqueSites}</div>
+      }
+    >
+      <div className="space-y-6">
+        {/* Top Business Overview Header */}
+        <section className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E5E8E2] pb-4">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#668875]">
+              <span>{user.subCategory}</span>
+              <span className="text-[#E5E8E2]">•</span>
+              <span>Voice: {voiceLang}</span>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.pendingMaterials}</span>
-                <ClipboardList className="h-4 w-4 text-amber-600" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold text-amber-700">{pendingMaterials}</div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.invoices}</span>
-                <FileText className="h-4 w-4 text-emerald-600" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold">{invoices.length}</div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.totalBilled}</span>
-                <IndianRupee className="h-4 w-4 text-emerald-600" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold text-emerald-700">₹{totalBilled}</div>
-            </div>
+            <h1 className="vf-page-title mt-1 truncate font-extrabold text-[#202820]">
+              {user.businessName}
+            </h1>
+            <p className="mt-0.5 text-xs text-[#777F77]">
+              {t.home} • {user.name}
+            </p>
           </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.totalSales}</span>
-                <IndianRupee className="h-4 w-4 text-blue-600" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold">₹{summary.totalSales}</div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.pendingUdhaar}</span>
-                <BookOpen className="h-4 w-4 text-amber-600" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold text-amber-700">₹{summary.totalUdhaar}</div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.netProfit}</span>
-                <TrendingUp className="h-4 w-4 text-emerald-600" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold text-emerald-700">+₹{summary.netProfit}</div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex justify-between text-xs font-semibold text-slate-500">
-                <span>{t.lowStock}</span>
-                <AlertTriangle className="h-4 w-4 text-red-500" />
-              </div>
-              <div className="mt-2 text-2xl font-extrabold">{lowStockCount}</div>
-            </div>
-          </div>
-        )}
 
-        {/* Quick Navigation Cards to Dedicated Feature Pages */}
-        <div>
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">{t.quickActions}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-1.5 text-xs font-semibold text-[#294B38] min-[1025px]:hidden">
+            <Calendar className="h-3.5 w-3.5 text-[#668875]" />
+            {todayStr}
+          </div>
+        </section>
+
+        {/* Prominent Voice Assistant Card */}
+        <section aria-label="Voice assistant">
+          <VoiceCommandBar
+            role={user.role}
+            language={voiceLang}
+            showOrb
+            onExecuted={() => loadData()}
+          />
+        </section>
+
+        {/* Business Metrics (4 cards desktop, 2-col tablet/large mobile, 1-col small mobile) */}
+        <section aria-label="Business metrics">
+          {user.role === 'field_worker' ? (
+            <div className="vf-metrics-grid">
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>{t.activeSites}</span>
+                  <Wrench className="h-4 w-4 text-[#294B38]" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-[#202820]">{uniqueSites}</div>
+                <div className="mt-1 text-[11px] text-[#777F77]">Tracked job locations</div>
+              </div>
+
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>{t.pendingMaterials}</span>
+                  <ClipboardList className="h-4 w-4 text-amber-700" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-amber-800">
+                  {pendingMaterials}
+                </div>
+                <div className="mt-1 text-[11px] text-[#777F77]">Needed or to order</div>
+              </div>
+
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>Monthly Revenue</span>
+                  <FileText className="h-4 w-4 text-[#668875]" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-[#202820]">
+                  ₹{monthlyBilled}
+                </div>
+                <div className="mt-1 text-[11px] text-[#777F77]">{invoices.length} invoices</div>
+              </div>
+
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>{t.totalBilled}</span>
+                  <IndianRupee className="h-4 w-4 text-[#294B38]" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-[#294B38]">
+                  ₹{totalBilled}
+                </div>
+                <div className="mt-1 text-[11px] text-[#668875]">All completed invoices</div>
+              </div>
+            </div>
+          ) : (
+            <div className="vf-metrics-grid">
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>Today&apos;s Sales</span>
+                  <IndianRupee className="h-4 w-4 text-[#294B38]" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-[#202820]">
+                  ₹{todaysSales}
+                </div>
+                <div className="mt-1 text-[11px] text-[#777F77]">Cash, UPI &amp; udhaar today</div>
+              </div>
+
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>Monthly Revenue</span>
+                  <Receipt className="h-4 w-4 text-[#668875]" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-[#202820]">
+                  ₹{monthlyRevenue}
+                </div>
+                <div className="mt-1 text-[11px] text-[#777F77]">
+                  All-time sales: ₹{summary.totalSales}
+                </div>
+              </div>
+
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>Total Profit</span>
+                  <TrendingUp className="h-4 w-4 text-[#294B38]" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-[#294B38]">
+                  {summary.netProfit >= 0
+                    ? `+₹${summary.netProfit}`
+                    : `-₹${Math.abs(summary.netProfit)}`}
+                </div>
+                <div className="mt-1 text-[11px] text-[#668875]">
+                  Pending udhaar: ₹{summary.totalUdhaar}
+                </div>
+              </div>
+
+              <div className="vf-card p-4 sm:p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#777F77]">
+                  <span>Low Stock Alerts</span>
+                  <AlertTriangle className="h-4 w-4 text-amber-700" />
+                </div>
+                <div className="vf-metric-value mt-2 font-extrabold text-[#202820]">
+                  {lowStockCount + outOfStockCount}
+                </div>
+                <div className="mt-1 text-[11px] text-[#777F77]">
+                  {lowStockCount} low • {outOfStockCount} out of stock
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Quick Actions */}
+        <section aria-label="Quick actions">
+          <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-[#777F77]">
+            {t.quickActions}
+          </h2>
+          <div className="vf-actions-grid">
             {user.role !== 'field_worker' ? (
               <>
-                <Link
-                  to="/billing"
-                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
-                >
-                  <Calculator className="mb-3 h-6 w-6 text-blue-600" />
-                  <div className="flex items-center justify-between font-bold text-slate-900">
-                    {t.billing} <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600" />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">{t.billingCardDesc}</p>
-                </Link>
-                <Link
-                  to="/inventory"
-                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
-                >
-                  <Package className="mb-3 h-6 w-6 text-blue-600" />
-                  <div className="flex items-center justify-between font-bold text-slate-900">
-                    {t.inventory} <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600" />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">{t.inventoryCardDesc}</p>
-                </Link>
-                <Link
-                  to="/khatabook"
-                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
-                >
-                  <BookOpen className="mb-3 h-6 w-6 text-blue-600" />
-                  <div className="flex items-center justify-between font-bold text-slate-900">
-                    {t.khatabook} <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600" />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">{t.khatabookCardDesc}</p>
-                </Link>
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/billing"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between p-4 sm:p-5"
+                  >
+                    <Receipt className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>Create Bill</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] transition-transform group-hover:translate-x-0.5 group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">{t.billingCardDesc}</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
+
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/inventory"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between p-4 sm:p-5"
+                  >
+                    <Package className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>Check Stock</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] transition-transform group-hover:translate-x-0.5 group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">{t.inventoryCardDesc}</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
+
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/khatabook"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between p-4 sm:p-5"
+                  >
+                    <BookOpen className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>View Profit &amp; Loss</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] transition-transform group-hover:translate-x-0.5 group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">{t.khatabookCardDesc}</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
+
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/inventory"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between bg-[#F7F8F5] p-4 sm:p-5"
+                  >
+                    <Plus className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>Add Product</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] transition-transform group-hover:translate-x-0.5 group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">Add items via catalog, scan, or voice</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
               </>
             ) : (
               <>
-                <Link
-                  to="/sites"
-                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
-                >
-                  <ClipboardList className="mb-3 h-6 w-6 text-blue-600" />
-                  <div className="flex items-center justify-between font-bold text-slate-900">
-                    {t.sites} <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600" />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">{t.sitesCardDesc}</p>
-                </Link>
-                <Link
-                  to="/invoices"
-                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-400"
-                >
-                  <FileText className="mb-3 h-6 w-6 text-blue-600" />
-                  <div className="flex items-center justify-between font-bold text-slate-900">
-                    {t.invoices} <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600" />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">{t.invoicesCardDesc}</p>
-                </Link>
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/sites"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between p-4 sm:p-5"
+                  >
+                    <ClipboardList className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>{t.sites}</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">{t.sitesCardDesc}</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
+
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/invoices"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between p-4 sm:p-5"
+                  >
+                    <FileText className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>{t.invoices}</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">{t.invoicesCardDesc}</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
+
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/learning"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between p-4 sm:p-5"
+                  >
+                    <GraduationCap className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>{t.learning}</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">{t.learningCardDesc}</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
+
+                <InteractiveTiltCard maxTilt={3}>
+                  <Link
+                    to="/settings"
+                    className="vf-card vf-card-interactive group flex h-full min-h-[104px] flex-col justify-between bg-[#F7F8F5] p-4 sm:p-5"
+                  >
+                    <Wrench className="h-5 w-5 text-[#294B38]" />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-1 text-sm font-bold text-[#202820]">
+                        <span>{t.settings}</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#777F77] group-hover:text-[#294B38]" />
+                      </div>
+                      <p className="mt-1 text-xs text-[#777F77]">Adjust role, tools &amp; language</p>
+                    </div>
+                  </Link>
+                </InteractiveTiltCard>
               </>
             )}
-
-            <Link
-              to="/learning"
-              className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-400"
-            >
-              <GraduationCap className="mb-3 h-6 w-6 text-indigo-600" />
-              <div className="flex items-center justify-between font-bold text-slate-900">
-                {t.learning} <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-indigo-600" />
-              </div>
-              <p className="mt-1 text-xs text-slate-500">{t.learningCardDesc}</p>
-            </Link>
           </div>
-        </div>
+        </section>
 
-        {/* Recent Activity */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 text-sm font-bold text-slate-900">{t.recentActivity}</h2>
-          {user.role === 'field_worker' ? (
-            <div className="space-y-2 text-xs">
-              {invoices.slice(0, 3).map((inv) => (
-                <div key={inv.id} className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
-                  <span className="font-semibold text-slate-800">
-                    {inv.invoiceNumber} — {inv.customerName}
-                  </span>
-                  <span className="font-bold text-emerald-700">₹{inv.totalAmount}</span>
-                </div>
-              ))}
+        {/* Analytics + Recent Transactions + Inventory Overview */}
+        <section aria-label="Analytics and activity" className="vf-analytics-grid">
+          <div className="vf-card min-w-0 p-4 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E8E2] pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#202820]">
+                  {user.role === 'field_worker' ? 'Billing & Revenue Trend' : 'Revenue & Profit Chart'}
+                </h2>
+                <p className="text-xs text-[#777F77]">
+                  Live daily totals from your recorded business transactions
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-[#294B38]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#294B38]" /> Revenue
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[#668875]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#668875]" /> Profit
+                </span>
+              </div>
             </div>
-          ) : (
-            <div className="space-y-2 text-xs">
-              {khata.slice(0, 4).map((k) => (
-                <div key={k.id} className="flex justify-between rounded-xl bg-slate-50 px-3 py-2">
-                  <span className="font-semibold text-slate-800">
-                    {k.customerName} — {k.description}
-                  </span>
-                  <span className="font-bold text-slate-900">₹{k.totalAmount}</span>
+
+            {chartData.length > 0 ? (
+              <div className="h-64 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="vfRevenueGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#294B38" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#294B38" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="vfProfitGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#668875" stopOpacity={0.22} />
+                        <stop offset="95%" stopColor="#668875" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="#E5E8E2" strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: '#777F77', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fill: '#777F77', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v) => `₹${v}`}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FFFFFF',
+                        borderColor: '#252923',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                        color: '#202820',
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="revenue"
+                      name="Revenue"
+                      stroke="#294B38"
+                      strokeWidth={2.2}
+                      fill="url(#vfRevenueGrad)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="profit"
+                      name="Profit"
+                      stroke="#668875"
+                      strokeWidth={2}
+                      fill="url(#vfProfitGrad)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-[#E5E8E2] bg-[#F7F8F5] px-4 text-center text-xs text-[#777F77]">
+                No sales or billing entries recorded yet. Speak a bill above or open Billing to see live revenue analytics.
+              </div>
+            )}
+          </div>
+
+          <div className="min-w-0 space-y-5">
+            {/* Recent Transactions */}
+            <div className="vf-card p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between border-b border-[#E5E8E2] pb-2.5">
+                <h2 className="text-sm font-bold text-[#202820]">Recent Transactions</h2>
+                <Link
+                  to={user.role === 'field_worker' ? '/invoices' : '/khatabook'}
+                  className="inline-flex min-h-[36px] items-center px-1 text-xs font-semibold text-[#294B38] hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+
+              {user.role === 'field_worker' ? (
+                <div className="space-y-2 text-xs">
+                  {invoices.length === 0 ? (
+                    <p className="rounded-xl bg-[#F7F8F5] px-3.5 py-3 text-[#777F77]">
+                      No invoices created yet.
+                    </p>
+                  ) : (
+                    invoices.slice(0, 4).map((inv) => (
+                      <div
+                        key={inv.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-bold text-[#202820]">
+                            {inv.invoiceNumber} — {inv.customerName}
+                          </div>
+                          <div className="text-[11px] text-[#777F77]">{inv.date}</div>
+                        </div>
+                        <span className="shrink-0 font-extrabold text-[#294B38]">
+                          ₹{inv.totalAmount}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
-              ))}
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {khata.length === 0 ? (
+                    <p className="rounded-xl bg-[#F7F8F5] px-3.5 py-3 text-[#777F77]">
+                      No recent bills or transactions yet.
+                    </p>
+                  ) : (
+                    khata.slice(0, 4).map((k) => (
+                      <div
+                        key={k.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              k.type === 'udhaar'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-[#DCE9DD] text-[#294B38]'
+                            }`}
+                          >
+                            {k.type}
+                          </span>
+                          <span className="truncate font-bold text-[#202820]">
+                            {k.customerName || 'Walk-in'} — {k.description}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-extrabold text-[#202820]">
+                          ₹{k.totalAmount}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </main>
-    </div>
+
+            {/* Inventory / Site Material Overview */}
+            <div className="vf-card p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between border-b border-[#E5E8E2] pb-2.5">
+                <h2 className="text-sm font-bold text-[#202820]">
+                  {user.role === 'field_worker' ? 'Site Material Overview' : 'Inventory Overview'}
+                </h2>
+                <Link
+                  to={user.role === 'field_worker' ? '/sites' : '/inventory'}
+                  className="inline-flex min-h-[36px] items-center px-1 text-xs font-semibold text-[#294B38] hover:underline"
+                >
+                  Manage
+                </Link>
+              </div>
+
+              {user.role === 'field_worker' ? (
+                <div className="space-y-2 text-xs">
+                  {materials.slice(0, 4).map((mat) => (
+                    <div
+                      key={mat.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-2"
+                    >
+                      <span className="truncate font-semibold text-[#202820]">
+                        {mat.itemName} ({mat.qty} {mat.unit})
+                      </span>
+                      <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#294B38]">
+                        {mat.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                  ))}
+                  {materials.length === 0 && (
+                    <p className="rounded-xl bg-[#F7F8F5] px-3.5 py-3 text-[#777F77]">
+                      No site materials logged yet.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] p-2.5">
+                      <div className="text-base font-extrabold text-[#294B38]">{availableCount}</div>
+                      <div className="text-[11px] font-semibold text-[#777F77]">Available</div>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5">
+                      <div className="text-base font-extrabold text-amber-800">{lowStockCount}</div>
+                      <div className="text-[11px] font-semibold text-amber-800">Low Stock</div>
+                    </div>
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-2.5">
+                      <div className="text-base font-extrabold text-red-700">{outOfStockCount}</div>
+                      <div className="text-[11px] font-semibold text-red-700">Out</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs">
+                    {inventory.slice(0, 4).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E8E2] px-3 py-2"
+                      >
+                        <span className="truncate font-semibold text-[#202820]">{item.name}</span>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            item.stock <= 0
+                              ? 'bg-red-100 text-red-700'
+                              : item.stock <= item.lowStockThreshold
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-[#DCE9DD] text-[#294B38]'
+                          }`}
+                        >
+                          {item.stock} {item.unit}
+                        </span>
+                      </div>
+                    ))}
+                    {inventory.length === 0 && (
+                      <p className="rounded-xl bg-[#F7F8F5] px-3.5 py-3 text-[#777F77]">
+                        No products added yet.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+    </AppShell>
   );
 }
