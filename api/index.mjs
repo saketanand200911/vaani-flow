@@ -14,6 +14,26 @@ var DB_FILE = path.join(DATA_DIR, "db.json");
 function hashPassword(password) {
   return crypto.createHash("sha256").update(password).digest("hex");
 }
+var TOKEN_SECRET = process.env.SESSION_SECRET || process.env.GOOGLE_CLIENT_SECRET || "vaani-flow-stateless-token-secret-2026";
+function signSessionToken(user) {
+  const safe = sanitizeUser(user);
+  const payload = Buffer.from(JSON.stringify(safe), "utf-8").toString("base64url");
+  const sig = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+function verifySessionToken(token) {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  if (sig.length !== expectedSig.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
+  try {
+    return JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
+  } catch {
+    return null;
+  }
+}
 function todayISO() {
   return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
@@ -713,8 +733,22 @@ function createApp() {
     if (!token) return null;
     const db = loadDb();
     const userId = db.sessions[token];
-    if (!userId) return null;
-    return db.users.find((u) => u.id === userId) ?? null;
+    if (userId) {
+      const found = db.users.find((u) => u.id === userId);
+      if (found) return found;
+    }
+    const tokenUser = verifySessionToken(token);
+    if (!tokenUser) return null;
+    let existing = db.users.find((u) => u.id === tokenUser.id);
+    if (!existing) {
+      existing = {
+        ...tokenUser,
+        passwordHash: hashPassword(crypto2.randomUUID())
+      };
+      db.users.push(existing);
+    }
+    db.sessions[token] = existing.id;
+    return existing;
   }
   function requireAuth(req, res, next) {
     const user = getAuthUser(req);
@@ -763,7 +797,7 @@ function createApp() {
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     db.users.push(newUser);
-    const token = crypto2.randomUUID();
+    const token = signSessionToken(newUser);
     db.sessions[token] = newUser.id;
     saveDb();
     res.status(201).json({ token, user: sanitizeUser(newUser) });
@@ -783,7 +817,7 @@ function createApp() {
       res.status(401).json({ error: "Invalid credentials." });
       return;
     }
-    const token = crypto2.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
@@ -839,7 +873,7 @@ function createApp() {
         };
         db.users.push(user);
       }
-      const token = crypto2.randomUUID();
+      const token = signSessionToken(user);
       db.sessions[token] = user.id;
       saveDb();
       res.json({ token, user: sanitizeUser(user) });
@@ -852,7 +886,7 @@ function createApp() {
     const db = loadDb();
     const targetId = role === "field_worker" ? "demo-field-1" : "demo-shop-1";
     const user = db.users.find((u) => u.id === targetId) ?? db.users[0];
-    const token = crypto2.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
@@ -872,7 +906,10 @@ function createApp() {
     if (businessName) user.businessName = businessName;
     user.onboarded = true;
     saveDb();
-    res.json({ user: sanitizeUser(user) });
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    res.json({ token, user: sanitizeUser(user) });
   });
   app2.put("/api/settings", requireAuth, (req, res) => {
     const user = req.user;
@@ -885,7 +922,10 @@ function createApp() {
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
     saveDb();
-    res.json({ user: sanitizeUser(user) });
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    res.json({ token, user: sanitizeUser(user) });
   });
   app2.post("/api/voice/parse", requireAuth, async (req, res) => {
     const user = req.user;

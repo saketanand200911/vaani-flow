@@ -31,6 +31,32 @@ export function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
+const TOKEN_SECRET =
+  process.env.SESSION_SECRET ||
+  process.env.GOOGLE_CLIENT_SECRET ||
+  'vaani-flow-stateless-token-secret-2026';
+
+export function signSessionToken(user: StoredUser): string {
+  const safe = sanitizeUser(user);
+  const payload = Buffer.from(JSON.stringify(safe), 'utf-8').toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifySessionToken(token: string): UserProfile | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  if (sig.length !== expectedSig.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
+  try {
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as UserProfile;
+  } catch {
+    return null;
+  }
+}
+
 export function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
 }

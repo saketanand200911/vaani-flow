@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Save, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../api/client';
+import { apiFetch, setToken } from '../api/client';
 import { ALL_MODULES, SUPPORTED_LANGUAGES, TRADE_PRESETS } from '../../shared/tradeConfig';
 import type { ModuleId, SupportedLanguage, UserProfile, UserRole } from '../../shared/types';
 import AppShell from '../components/AppShell';
@@ -27,10 +27,11 @@ export default function SettingsPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const res = await apiFetch<{ user: UserProfile }>('/api/settings', {
+    const res = await apiFetch<{ token?: string; user: UserProfile }>('/api/settings', {
       method: 'PUT',
       body: JSON.stringify({ businessName, role, subCategory, language, modules }),
     });
+    if (res.token) setToken(res.token);
     updateUser(res.user);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);

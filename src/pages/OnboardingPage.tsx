@@ -15,7 +15,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../api/client';
+import { apiFetch, setToken } from '../api/client';
 import { ALL_MODULES, SUPPORTED_LANGUAGES, TRADE_PRESETS } from '../../shared/tradeConfig';
 import type {
   ModuleId,
@@ -184,7 +184,7 @@ export default function OnboardingPage() {
     setSaving(true);
     setFinishError(null);
     try {
-      const res = await apiFetch<{ user: UserProfile }>('/api/onboarding', {
+      const res = await apiFetch<{ token?: string; user: UserProfile }>('/api/onboarding', {
         method: 'POST',
         body: JSON.stringify({
           role,
@@ -195,6 +195,7 @@ export default function OnboardingPage() {
           businessName: businessName || undefined,
         }),
       });
+      if (res.token) setToken(res.token);
       updateUser(res.user);
       navigate('/dashboard');
     } catch (err) {

@@ -8,7 +8,9 @@ import {
   loadDb,
   sanitizeUser,
   saveDb,
+  signSessionToken,
   todayISO,
+  verifySessionToken,
   type StoredUser,
 } from './db.ts';
 import { execFile } from 'node:child_process';
@@ -35,9 +37,28 @@ export function createApp() {
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) return null;
     const db = loadDb();
+
+    // 1. Check in-memory/file session map
     const userId = db.sessions[token];
-    if (!userId) return null;
-    return db.users.find((u) => u.id === userId) ?? null;
+    if (userId) {
+      const found = db.users.find((u) => u.id === userId);
+      if (found) return found;
+    }
+
+    // 2. Stateless HMAC token fallback (survives Vercel serverless cold starts)
+    const tokenUser = verifySessionToken(token);
+    if (!tokenUser) return null;
+
+    let existing = db.users.find((u) => u.id === tokenUser.id);
+    if (!existing) {
+      existing = {
+        ...tokenUser,
+        passwordHash: hashPassword(crypto.randomUUID()),
+      };
+      db.users.push(existing);
+    }
+    db.sessions[token] = existing.id;
+    return existing;
   }
 
   function requireAuth(
@@ -106,7 +127,7 @@ export function createApp() {
     };
 
     db.users.push(newUser);
-    const token = crypto.randomUUID();
+    const token = signSessionToken(newUser);
     db.sessions[token] = newUser.id;
     saveDb();
 
@@ -132,7 +153,7 @@ export function createApp() {
       return;
     }
 
-    const token = crypto.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
@@ -205,7 +226,7 @@ export function createApp() {
         db.users.push(user);
       }
 
-      const token = crypto.randomUUID();
+      const token = signSessionToken(user);
       db.sessions[token] = user.id;
       saveDb();
       res.json({ token, user: sanitizeUser(user) });
@@ -220,7 +241,7 @@ export function createApp() {
     const db = loadDb();
     const targetId = role === 'field_worker' ? 'demo-field-1' : 'demo-shop-1';
     const user = db.users.find((u) => u.id === targetId) ?? db.users[0];
-    const token = crypto.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
@@ -251,8 +272,11 @@ export function createApp() {
     if (businessName) user.businessName = businessName;
     user.onboarded = true;
     saveDb();
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
 
-    res.json({ user: sanitizeUser(user) });
+    res.json({ token, user: sanitizeUser(user) });
   });
 
   app.put('/api/settings', requireAuth, (req, res) => {
@@ -267,8 +291,11 @@ export function createApp() {
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
     saveDb();
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
 
-    res.json({ user: sanitizeUser(user) });
+    res.json({ token, user: sanitizeUser(user) });
   });
 
   // Core Multilingual Voice Engine (Ollama + Fallback)
