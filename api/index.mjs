@@ -309,6 +309,8 @@ async function getOllamaStatus() {
 }
 async function parseVoiceCommand(transcript, context) {
   const cleanTranscript = transcript.trim();
+  const mathResult = parseMathCommand(cleanTranscript, context);
+  if (mathResult) return mathResult;
   const status = await getOllamaStatus();
   if (status.available && status.activeModel) {
     try {
@@ -389,8 +391,8 @@ Return ONLY valid JSON with this exact shape:
   };
 }
 function evaluateSpokenMath(input) {
-  const normalized = input.toLowerCase().replace(/kitna hua|kitna|total|calculate|hisab|batao|equals|=/g, "").replace(/\b(into|guna|times|x|multiply by)\b/g, "*").replace(/\b(plus|jod|add)\b/g, "+").replace(/\b(minus|ghata|less)\b/g, "-").replace(/\b(divide|divided by|bhag)\b/g, "/").replace(/[^0-9+\-*/().\s]/g, " ").trim();
-  if (!normalized || !/\d/.test(normalized) || !/[+\-*/]/.test(normalized)) {
+  const normalized = input.toLowerCase().replace(/kitna hua|kitna|total|calculate|hisab|batao|equals|=/g, "").replace(/[×✕]/g, "*").replace(/[÷]/g, "/").replace(/[−–]/g, "-").replace(/(\d)\s*x\s*(?=\d)/g, "$1*").replace(/\b(into|guna|times|x|multiply by)\b/g, "*").replace(/\b(plus|jod|add)\b/g, "+").replace(/\b(minus|ghata|less)\b/g, "-").replace(/\b(divide by|divided by|divide|bhag)\b/g, "/").replace(/\b(rupees?|rs)\b\.?/g, " ").replace(/,/g, "").replace(/[^0-9a-z+\-*/().\s]/g, " ").trim();
+  if (!normalized || /[a-z]/.test(normalized) || /\d\s+\d/.test(normalized) || !/\d/.test(normalized) || !/[+\-*/]/.test(normalized)) {
     return null;
   }
   try {
@@ -404,6 +406,19 @@ function evaluateSpokenMath(input) {
     return null;
   }
   return null;
+}
+function parseMathCommand(transcript, context) {
+  if (context.mode === "onboarding" || context.mode === "staff_learn") return null;
+  const math = evaluateSpokenMath(transcript);
+  if (!math || /kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(transcript)) return null;
+  return {
+    intent: "calculate",
+    engine: "fallback",
+    transcript,
+    englishSummary: `${math.expression} = ${math.result}`,
+    confidence: 0.94,
+    data: { expression: math.expression, calcResult: math.result }
+  };
 }
 var HINDI_ENGLISH_DICT = {
   aata: "Wheat Flour (Atta)",
@@ -527,17 +542,8 @@ function fallbackParse(transcript, context) {
       data: { answer }
     };
   }
-  const math = evaluateSpokenMath(transcript);
-  if (math && !/kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(lower)) {
-    return {
-      intent: "calculate",
-      engine: "fallback",
-      transcript,
-      englishSummary: `${math.expression} = ${math.result}`,
-      confidence: 0.94,
-      data: { expression: math.expression, calcResult: math.result }
-    };
-  }
+  const mathResult = parseMathCommand(transcript, context);
+  if (mathResult) return mathResult;
   if (/stock|inventory|add kar|jod do|godown/i.test(lower) && !/udhaar|bill|site/i.test(lower)) {
     const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z\s]+?)(?:\s+stock|\s+inventory|$)/i);
     const qty = match ? Number(match[1]) : 10;
@@ -1124,12 +1130,16 @@ function createApp() {
     const allEntries = db.khata.filter((k) => k.userId === user.id);
     const entries = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
     const totalSales = entries.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0);
-    const totalUdhaar = entries.filter((e) => e.type === "udhaar").reduce((s, e) => s + e.totalAmount, 0);
+    const totalUdhaar = entries.filter((e) => e.type === "udhaar").reduce(
+      (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
+      0
+    );
+    const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
     const totalExpenses = entries.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0);
     const netProfit = entries.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar, totalExpenses, netProfit }
+      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit }
     });
   });
   app2.post("/api/khata", requireAuth, (req, res) => {
@@ -1152,6 +1162,38 @@ function createApp() {
     db.khata.unshift(entry);
     saveDb();
     res.status(201).json({ entry });
+  });
+  app2.patch("/api/khata/:id/payment", requireAuth, (req, res) => {
+    const user = req.user;
+    const amount = Number(req.body?.amount);
+    const paymentAmount = Math.round(amount * 100) / 100;
+    if (!Number.isFinite(amount) || paymentAmount <= 0) {
+      res.status(400).json({ error: "Payment amount must be greater than zero." });
+      return;
+    }
+    const db = loadDb();
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === user.id);
+    if (!entry) {
+      res.status(404).json({ error: "Udhaar entry not found." });
+      return;
+    }
+    if (entry.type !== "udhaar") {
+      res.status(400).json({ error: "Payments can only be recorded for udhaar entries." });
+      return;
+    }
+    const paidAmount = Math.min(entry.totalAmount, Math.max(0, entry.paidAmount ?? 0));
+    const remainingAmount = Math.max(0, Math.round((entry.totalAmount - paidAmount) * 100) / 100);
+    if (remainingAmount === 0) {
+      res.status(400).json({ error: "This udhaar is already fully paid." });
+      return;
+    }
+    if (paymentAmount > remainingAmount) {
+      res.status(400).json({ error: `Payment cannot exceed the remaining balance of ${remainingAmount}.` });
+      return;
+    }
+    entry.paidAmount = Math.round((paidAmount + paymentAmount) * 100) / 100;
+    saveDb();
+    res.json({ entry });
   });
   app2.get("/api/sites/materials", requireAuth, (req, res) => {
     const user = req.user;
