@@ -49,6 +49,29 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
   assert.equal(catalogBill.data.totalAmount, 60);
   assert.equal(catalogBill.data.items?.[0].gstPercent, 18);
   assert.equal(catalogBill.data.items?.[0].gstAmount, 10.8);
+
+  const nav = fallbackParse('Khatabook kholo', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.equal(nav.intent, 'navigate');
+  assert.equal(nav.data.route, '/khatabook');
+
+  const lang = fallbackParse('Website Hindi mein karo', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.equal(lang.intent, 'set_language');
+  assert.equal(lang.data.uiLangCode, 'hi');
+
+  const pdf = fallbackParse('PDF download karo', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.equal(pdf.intent, 'download_pdf');
 });
 
 test('End-to-end API: register, voice onboarding, billing, khata date filter, field invoice & SOPs', async () => {

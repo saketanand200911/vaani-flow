@@ -15,11 +15,16 @@ const LOCALE_MAP: Record<SupportedLanguage, string> = {
   Kannada: 'kn-IN',
 };
 
+interface SpeechResultItem {
+  isFinal?: boolean;
+  0: { transcript: string };
+}
+
 interface SpeechRecognitionInstance {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((e: { results: ArrayLike<SpeechResultItem> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -32,6 +37,8 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recRef = useRef<SpeechRecognitionInstance | null>(null);
+  const latestTranscriptRef = useRef('');
+  const finalDispatchedRef = useRef(false);
 
   const SpeechRecognitionCtor =
     typeof window !== 'undefined'
@@ -41,7 +48,10 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
 
   const supported = Boolean(SpeechRecognitionCtor);
 
-  async function startListening(onTranscript: (text: string) => void) {
+  async function startListening(
+    onTranscript: (text: string) => void,
+    options?: { onFinal?: (finalText: string) => void; continuous?: boolean },
+  ) {
     setError(null);
     if (!SpeechRecognitionCtor) {
       setError('Live mic requires Chrome or Edge. You can type or use sample chips.');
@@ -55,24 +65,51 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     }
 
     try {
+      recRef.current?.stop();
+    } catch {
+      // ignore previous instance
+    }
+
+    latestTranscriptRef.current = '';
+    finalDispatchedRef.current = false;
+
+    try {
       const rec = new (SpeechRecognitionCtor as new () => SpeechRecognitionInstance)();
-      rec.lang = LOCALE_MAP[language] || 'hi-IN';
+      rec.lang = LOCALE_MAP[language] || 'en-IN';
       rec.interimResults = true;
-      rec.continuous = false;
+      rec.continuous = Boolean(options?.continuous);
 
       rec.onresult = (event) => {
         let combined = '';
+        let hasFinal = false;
         for (let i = 0; i < event.results.length; i += 1) {
           combined += event.results[i][0].transcript;
+          if (event.results[i].isFinal) hasFinal = true;
         }
-        onTranscript(combined);
+        const trimmed = combined.trim();
+        latestTranscriptRef.current = trimmed;
+        onTranscript(trimmed);
+
+        if (hasFinal && trimmed && options?.onFinal && !options.continuous) {
+          finalDispatchedRef.current = true;
+          options.onFinal(trimmed);
+        }
       };
+
       rec.onerror = (e) => {
-        setError(`Mic error: ${e.error}`);
+        if (e.error !== 'aborted') {
+          setError(`Mic error: ${e.error}`);
+        }
         setListening(false);
       };
+
       rec.onend = () => {
         setListening(false);
+        const finalTxt = latestTranscriptRef.current.trim();
+        if (finalTxt && options?.onFinal && !finalDispatchedRef.current) {
+          finalDispatchedRef.current = true;
+          options.onFinal(finalTxt);
+        }
       };
 
       recRef.current = rec;
@@ -85,7 +122,11 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
   }
 
   function stopListening() {
-    recRef.current?.stop();
+    try {
+      recRef.current?.stop();
+    } catch {
+      // ignore
+    }
     setListening(false);
   }
 
@@ -94,7 +135,7 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = LOCALE_MAP[language] || 'en-IN';
-    utterance.rate = 1;
+    utterance.rate = 1.05;
     window.speechSynthesis.speak(utterance);
   }
 

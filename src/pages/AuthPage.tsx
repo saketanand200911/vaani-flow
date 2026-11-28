@@ -194,7 +194,9 @@ export default function AuthPage() {
               onClick={() =>
                 listening
                   ? stopListening()
-                  : startListening((t) => handleVoiceAuthCommand(t))
+                  : startListening((t) => setVoiceCmd(t), {
+                      onFinal: (finalText) => handleVoiceAuthCommand(finalText),
+                    })
               }
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white ${
                 listening ? 'voice-pulse bg-red-600' : 'bg-blue-600 hover:bg-blue-700'

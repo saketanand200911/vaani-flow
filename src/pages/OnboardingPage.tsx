@@ -127,7 +127,19 @@ export default function OnboardingPage() {
             />
             <button
               type="button"
-              onClick={() => (listening ? stopListening() : startListening((t) => setVoiceInput(t)))}
+              onClick={() =>
+                listening
+                  ? stopListening()
+                  : startListening((t) => setVoiceInput(t), {
+                      onFinal: (finalText) => {
+                        if (/launch|done|aage|dashboard|shuru/i.test(finalText)) {
+                          handleFinish();
+                        } else {
+                          analyzeVoiceSetup(finalText);
+                        }
+                      },
+                    })
+              }
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold ${
                 listening ? 'bg-red-500 text-white' : 'bg-white text-slate-900 hover:bg-blue-50'
               }`}

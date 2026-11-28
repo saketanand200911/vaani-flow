@@ -226,6 +226,60 @@ function translateItemName(raw: string): string {
 export function fallbackParse(transcript: string, context: VoiceParseContext): VoiceParseResult {
   const lower = transcript.toLowerCase();
 
+  // 0. Global Voice Navigation, Language Switch & PDF Download (Hands-Free Control)
+  if (/download.*(pdf|bill|invoice)|(pdf|bill|invoice).*download/i.test(lower)) {
+    return {
+      intent: 'download_pdf',
+      engine: 'fallback',
+      transcript,
+      englishSummary: 'Downloading latest detailed bill PDF',
+      confidence: 0.95,
+      data: {},
+    };
+  }
+
+  if (/(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada).*(?:mein|karo|language|switch|change|set)|(?:language|bhasha).*(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada)/i.test(lower)) {
+    let uiLangCode: 'en' | 'hi' | 'mr' | 'ta' | 'te' | 'bn' | 'gu' | 'pa' | 'kn' = 'hi';
+    if (/english/i.test(lower)) uiLangCode = 'en';
+    else if (/marathi/i.test(lower)) uiLangCode = 'mr';
+    else if (/tamil/i.test(lower)) uiLangCode = 'ta';
+    else if (/telugu/i.test(lower)) uiLangCode = 'te';
+    else if (/bengali/i.test(lower)) uiLangCode = 'bn';
+    else if (/gujarati/i.test(lower)) uiLangCode = 'gu';
+    else if (/punjabi/i.test(lower)) uiLangCode = 'pa';
+    else if (/kannada/i.test(lower)) uiLangCode = 'kn';
+    return {
+      intent: 'set_language',
+      engine: 'fallback',
+      transcript,
+      englishSummary: `Switching website language`,
+      confidence: 0.95,
+      data: { uiLangCode },
+    };
+  }
+
+  if (/\b(open|kholo|jao|dikhao|show|go to)\b/i.test(lower)) {
+    let route = '';
+    if (/khatabook|khata/i.test(lower)) route = '/khatabook';
+    else if (/billing|bill page|calculator/i.test(lower)) route = '/billing';
+    else if (/inventory|stock/i.test(lower)) route = '/inventory';
+    else if (/site/i.test(lower)) route = '/sites';
+    else if (/invoice/i.test(lower)) route = '/invoices';
+    else if (/learning|training|staff|sop/i.test(lower)) route = '/learning';
+    else if (/setting|customize/i.test(lower)) route = '/settings';
+    else if (/home|dashboard/i.test(lower)) route = '/dashboard';
+    if (route) {
+      return {
+        intent: 'navigate',
+        engine: 'fallback',
+        transcript,
+        englishSummary: `Opening ${route.replace('/', '')}`,
+        confidence: 0.95,
+        data: { route },
+      };
+    }
+  }
+
   // 1. Onboarding mode
   if (context.mode === 'onboarding') {
     let role: UserRole = context.role;

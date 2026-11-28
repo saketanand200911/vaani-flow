@@ -25,7 +25,7 @@ export default function VoiceCommandBar({ role, language, onExecuted }: Props) {
   const { listening, startListening, stopListening, speakText, error } = useSpeechInput(language);
   const examples = TRADE_PRESETS[role].voiceExamples;
 
-  async function handleParse(inputText?: string) {
+  async function handleParse(inputText?: string, autoSave = false) {
     const text = (inputText ?? transcript).trim();
     if (!text) return;
     setParsing(true);
@@ -35,12 +35,29 @@ export default function VoiceCommandBar({ role, language, onExecuted }: Props) {
         method: 'POST',
         body: JSON.stringify({ transcript: text, mode: 'workspace' }),
       });
-      setPreview(res);
       if (res.intent === 'calculate' && res.data.calcResult !== undefined) {
+        setPreview(res);
         speakText(`Total is ${res.data.calcResult}`);
-      } else if (res.intent === 'staff_learn' && res.data.answer) {
-        speakText(res.data.answer);
+        return;
       }
+      if (res.intent === 'staff_learn' && res.data.answer) {
+        setPreview(res);
+        speakText(res.data.answer);
+        return;
+      }
+      if (autoSave && (res.intent === 'bill' || res.intent === 'udhaar' || res.intent === 'inventory_add' || res.intent === 'site_material' || res.intent === 'field_invoice')) {
+        const execRes = await apiFetch<Record<string, unknown>>('/api/voice/execute', {
+          method: 'POST',
+          body: JSON.stringify(res),
+        });
+        onExecuted(res, execRes);
+        setStatusMsg(`Auto-Saved: ${res.englishSummary}`);
+        speakText(`Saved. ${res.englishSummary}`);
+        setPreview(null);
+        setTranscript('');
+        return;
+      }
+      setPreview(res);
     } catch (err) {
       setStatusMsg((err as Error).message);
     } finally {
@@ -73,7 +90,11 @@ export default function VoiceCommandBar({ role, language, onExecuted }: Props) {
         <button
           type="button"
           onClick={() =>
-            listening ? stopListening() : startListening((t) => setTranscript(t))
+            listening
+              ? stopListening()
+              : startListening((t) => setTranscript(t), {
+                  onFinal: (finalText) => handleParse(finalText, true),
+                })
           }
           className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white transition ${
             listening ? 'voice-pulse bg-red-600' : 'bg-blue-600 hover:bg-blue-700'
