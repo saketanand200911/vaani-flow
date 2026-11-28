@@ -552,7 +552,11 @@ export function createApp() {
       .reduce((s, e) => s + e.totalAmount, 0);
     const totalUdhaar = entries
       .filter((e) => e.type === 'udhaar')
-      .reduce((s, e) => s + e.totalAmount, 0);
+      .reduce(
+        (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
+        0,
+      );
+    const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
     const totalExpenses = entries
       .filter((e) => e.type === 'expense')
       .reduce((s, e) => s + e.totalAmount, 0);
@@ -560,7 +564,7 @@ export function createApp() {
 
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar, totalExpenses, netProfit },
+      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit },
     });
   });
 
@@ -584,6 +588,42 @@ export function createApp() {
     db.khata.unshift(entry);
     saveDb();
     res.status(201).json({ entry });
+  });
+
+  app.patch('/api/khata/:id/payment', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const amount = Number(req.body?.amount);
+    const paymentAmount = Math.round(amount * 100) / 100;
+    if (!Number.isFinite(amount) || paymentAmount <= 0) {
+      res.status(400).json({ error: 'Payment amount must be greater than zero.' });
+      return;
+    }
+
+    const db = loadDb();
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === user.id);
+    if (!entry) {
+      res.status(404).json({ error: 'Udhaar entry not found.' });
+      return;
+    }
+    if (entry.type !== 'udhaar') {
+      res.status(400).json({ error: 'Payments can only be recorded for udhaar entries.' });
+      return;
+    }
+
+    const paidAmount = Math.min(entry.totalAmount, Math.max(0, entry.paidAmount ?? 0));
+    const remainingAmount = Math.max(0, Math.round((entry.totalAmount - paidAmount) * 100) / 100);
+    if (remainingAmount === 0) {
+      res.status(400).json({ error: 'This udhaar is already fully paid.' });
+      return;
+    }
+    if (paymentAmount > remainingAmount) {
+      res.status(400).json({ error: `Payment cannot exceed the remaining balance of ${remainingAmount}.` });
+      return;
+    }
+
+    entry.paidAmount = Math.round((paidAmount + paymentAmount) * 100) / 100;
+    saveDb();
+    res.json({ entry });
   });
 
   // Site Materials

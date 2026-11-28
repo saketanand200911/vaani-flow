@@ -163,12 +163,18 @@ export default function BillingPage() {
   }
 
   async function handleQuickCalc() {
+    setCalcResult(null);
     if (!calcExpr.trim()) return;
     const res = await apiFetch<{ data: { calcResult?: number } }>('/api/voice/parse', {
       method: 'POST',
       body: JSON.stringify({ transcript: calcExpr, mode: 'workspace' }),
     });
-    if (res.data.calcResult !== undefined) setCalcResult(res.data.calcResult);
+    setCalcResult(res.data.calcResult ?? null);
+  }
+
+  function updateCalcExpr(value: string) {
+    setCalcExpr(value);
+    setCalcResult(null);
   }
 
   async function addCalcToKhata() {
@@ -410,8 +416,8 @@ export default function BillingPage() {
               <VoiceInput
                 type="text"
                 value={calcExpr}
-                onChange={(e) => setCalcExpr(e.target.value)}
-                onVoiceValue={(v) => setCalcExpr(v)}
+                onChange={(e) => updateCalcExpr(e.target.value)}
+                onVoiceValue={updateCalcExpr}
                 onKeyDown={(e) => e.key === 'Enter' && handleQuickCalc()}
                 placeholder="Speak or type: 450 into 12 plus 300"
               />
@@ -468,7 +474,18 @@ export default function BillingPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-lg font-extrabold text-slate-900">₹{b.totalAmount}</span>
+                  <div className="text-right">
+                    <div className="text-lg font-extrabold text-slate-900">₹{b.totalAmount}</div>
+                    {b.type === 'udhaar' && (
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Paid ₹{b.paidAmount ?? 0} · Remaining ₹
+                        {Math.max(
+                          0,
+                          Math.round((b.totalAmount - (b.paidAmount ?? 0)) * 100) / 100,
+                        )}
+                      </div>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => downloadKhataBillPdf(b, user.businessName)}
