@@ -74,7 +74,13 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => (listening ? stopListening() : startListening((t) => setQuestion(t)))}
+              onClick={() =>
+                listening
+                  ? stopListening()
+                  : startListening((t) => setQuestion(t), {
+                      onFinal: (finalText) => askCoach(finalText),
+                    })
+              }
               className={`rounded-xl px-3 py-2 text-white ${
                 listening ? 'voice-pulse bg-[#203D2D]' : 'bg-[#294B38] hover:bg-[#203D2D]'
               }`}

@@ -9,10 +9,343 @@ import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+
+// server/supabase.ts
+import { createClient } from "@supabase/supabase-js";
+var cachedClient = null;
+function getSupabaseConfig() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key || url.includes("your-project")) return null;
+  return { url, key };
+}
+function isSupabaseEnabled() {
+  return Boolean(getSupabaseConfig());
+}
+function getSupabaseClient() {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  if (!cachedClient) {
+    cachedClient = createClient(cfg.url, cfg.key, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+  }
+  return cachedClient;
+}
+function mapUserToRow(u) {
+  return {
+    id: u.id,
+    name: u.name,
+    phone: u.phone ?? null,
+    email: u.email ?? null,
+    password_hash: u.passwordHash,
+    business_name: u.businessName,
+    role: u.role,
+    staff_type: u.staffType,
+    sub_category: u.subCategory,
+    modules: u.modules,
+    language: u.language,
+    onboarded: u.onboarded,
+    created_at: u.createdAt
+  };
+}
+function mapRowToUser(row) {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    phone: row.phone ? String(row.phone) : void 0,
+    email: row.email ? String(row.email) : void 0,
+    passwordHash: String(row.password_hash),
+    businessName: String(row.business_name),
+    role: row.role,
+    staffType: row.staff_type,
+    subCategory: String(row.sub_category),
+    modules: row.modules || [],
+    language: row.language,
+    onboarded: Boolean(row.onboarded),
+    createdAt: String(row.created_at)
+  };
+}
+async function hydrateDbFromSupabase(db) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    const [usersRes, invRes, khataRes, sitesRes, invcRes, sopsRes, ipRes] = await Promise.all([
+      client.from("vf_users").select("*"),
+      client.from("vf_inventory").select("*"),
+      client.from("vf_khata").select("*"),
+      client.from("vf_site_materials").select("*"),
+      client.from("vf_invoices").select("*"),
+      client.from("vf_sops").select("*"),
+      client.from("vf_ip_sessions").select("*")
+    ]);
+    if (usersRes.error) {
+      console.warn("[supabase] hydrate skipped:", usersRes.error.message);
+      return;
+    }
+    if (usersRes.data && usersRes.data.length > 0) {
+      const existingById = new Map(db.users.map((u) => [u.id, u]));
+      for (const row of usersRes.data) {
+        existingById.set(String(row.id), mapRowToUser(row));
+      }
+      db.users = Array.from(existingById.values());
+    }
+    if (invRes.data && invRes.data.length > 0) {
+      const map = new Map(db.inventory.map((i) => [i.id, i]));
+      for (const r of invRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          name: String(r.name),
+          stock: Number(r.stock),
+          unit: String(r.unit),
+          costPrice: Number(r.cost_price),
+          sellPrice: Number(r.sell_price),
+          lowStockThreshold: Number(r.low_stock_threshold),
+          updatedAt: String(r.updated_at)
+        });
+      }
+      db.inventory = Array.from(map.values());
+    }
+    if (khataRes.data && khataRes.data.length > 0) {
+      const map = new Map(db.khata.map((k) => [k.id, k]));
+      for (const r of khataRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          type: r.type,
+          customerName: String(r.customer_name),
+          description: String(r.description),
+          items: r.items || [],
+          totalAmount: Number(r.total_amount),
+          paidAmount: r.paid_amount != null ? Number(r.paid_amount) : void 0,
+          gstTotal: r.gst_total != null ? Number(r.gst_total) : void 0,
+          profitAmount: Number(r.profit_amount),
+          date: String(r.date),
+          createdAt: String(r.created_at)
+        });
+      }
+      db.khata = Array.from(map.values());
+    }
+    if (sitesRes.data && sitesRes.data.length > 0) {
+      const map = new Map(db.siteMaterials.map((s) => [s.id, s]));
+      for (const r of sitesRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          siteName: String(r.site_name),
+          itemName: String(r.item_name),
+          qty: Number(r.qty),
+          unit: String(r.unit),
+          status: r.status,
+          dueDate: String(r.due_date),
+          createdAt: String(r.created_at)
+        });
+      }
+      db.siteMaterials = Array.from(map.values());
+    }
+    if (invcRes.data && invcRes.data.length > 0) {
+      const map = new Map(db.invoices.map((iv) => [iv.id, iv]));
+      for (const r of invcRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          invoiceNumber: String(r.invoice_number),
+          customerName: String(r.customer_name),
+          siteName: String(r.site_name),
+          summary: String(r.summary),
+          items: r.items || [],
+          laborCharge: Number(r.labor_charge),
+          totalAmount: Number(r.total_amount),
+          originalTranscript: String(r.original_transcript),
+          date: String(r.date),
+          createdAt: String(r.created_at)
+        });
+      }
+      db.invoices = Array.from(map.values());
+    }
+    if (sopsRes.data && sopsRes.data.length > 0) {
+      const map = new Map(db.sops.map((s) => [s.id, s]));
+      for (const r of sopsRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          title: String(r.title),
+          category: String(r.category),
+          content: String(r.content),
+          updatedAt: String(r.updated_at)
+        });
+      }
+      db.sops = Array.from(map.values());
+    }
+    if (ipRes.data) {
+      for (const r of ipRes.data) {
+        db.ipSessions[String(r.ip_address)] = {
+          ipAddress: String(r.ip_address),
+          userId: String(r.user_id),
+          token: String(r.token),
+          updatedAt: String(r.updated_at)
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("[supabase] hydrate error:", err.message);
+  }
+}
+async function syncStateToSupabase(db) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    if (db.users.length > 0) {
+      await client.from("vf_users").upsert(db.users.map(mapUserToRow), { onConflict: "id" });
+    }
+    if (db.inventory.length > 0) {
+      await client.from("vf_inventory").upsert(
+        db.inventory.map((i) => ({
+          id: i.id,
+          user_id: i.userId,
+          name: i.name,
+          stock: i.stock,
+          unit: i.unit,
+          cost_price: i.costPrice,
+          sell_price: i.sellPrice,
+          low_stock_threshold: i.lowStockThreshold,
+          updated_at: i.updatedAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.khata.length > 0) {
+      await client.from("vf_khata").upsert(
+        db.khata.map((k) => ({
+          id: k.id,
+          user_id: k.userId,
+          type: k.type,
+          customer_name: k.customerName,
+          description: k.description,
+          items: k.items,
+          total_amount: k.totalAmount,
+          paid_amount: k.paidAmount ?? null,
+          gst_total: k.gstTotal ?? null,
+          profit_amount: k.profitAmount,
+          date: k.date,
+          created_at: k.createdAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.siteMaterials.length > 0) {
+      await client.from("vf_site_materials").upsert(
+        db.siteMaterials.map((s) => ({
+          id: s.id,
+          user_id: s.userId,
+          site_name: s.siteName,
+          item_name: s.itemName,
+          qty: s.qty,
+          unit: s.unit,
+          status: s.status,
+          due_date: s.dueDate,
+          created_at: s.createdAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.invoices.length > 0) {
+      await client.from("vf_invoices").upsert(
+        db.invoices.map((iv) => ({
+          id: iv.id,
+          user_id: iv.userId,
+          invoice_number: iv.invoiceNumber,
+          customer_name: iv.customerName,
+          site_name: iv.siteName,
+          summary: iv.summary,
+          items: iv.items,
+          labor_charge: iv.laborCharge,
+          total_amount: iv.totalAmount,
+          original_transcript: iv.originalTranscript,
+          date: iv.date,
+          created_at: iv.createdAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.sops.length > 0) {
+      await client.from("vf_sops").upsert(
+        db.sops.map((s) => ({
+          id: s.id,
+          user_id: s.userId,
+          title: s.title,
+          category: s.category,
+          content: s.content,
+          updated_at: s.updatedAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    const ipEntries = Object.values(db.ipSessions);
+    if (ipEntries.length > 0) {
+      await client.from("vf_ip_sessions").upsert(
+        ipEntries.map((s) => ({
+          ip_address: s.ipAddress,
+          user_id: s.userId,
+          token: s.token,
+          updated_at: s.updatedAt
+        })),
+        { onConflict: "ip_address" }
+      );
+    }
+  } catch (err) {
+    console.warn("[supabase] sync error:", err.message);
+  }
+}
+async function deleteInventoryInSupabase(id) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  await client.from("vf_inventory").delete().eq("id", id);
+}
+async function deleteIpSessionInSupabase(ipAddress) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  await client.from("vf_ip_sessions").delete().eq("ip_address", ipAddress);
+}
+async function getIpSessionFromSupabase(ipAddress) {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client.from("vf_ip_sessions").select("*").eq("ip_address", ipAddress).maybeSingle();
+  if (error || !data) return null;
+  return {
+    ipAddress: String(data.ip_address),
+    userId: String(data.user_id),
+    token: String(data.token),
+    updatedAt: String(data.updated_at)
+  };
+}
+
+// server/db.ts
 var DATA_DIR = path.resolve(process.cwd(), "server", "data");
 var DB_FILE = path.join(DATA_DIR, "db.json");
 function hashPassword(password) {
   return crypto.createHash("sha256").update(password).digest("hex");
+}
+var TOKEN_SECRET = process.env.SESSION_SECRET || "vaani-flow-stateless-token-secret-2026";
+function signSessionToken(user) {
+  const safe = sanitizeUser(user);
+  const payload = Buffer.from(JSON.stringify(safe), "utf-8").toString("base64url");
+  const sig = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+function verifySessionToken(token) {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  if (sig.length !== expectedSig.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
+  try {
+    return JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
+  } catch {
+    return null;
+  }
 }
 function todayISO() {
   return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -56,6 +389,7 @@ function createSeedState() {
       }
     ],
     sessions: {},
+    ipSessions: {},
     inventory: [
       {
         id: "inv-1",
@@ -207,13 +541,16 @@ function createSeedState() {
   };
 }
 var memoryState = null;
+var supabaseHydrationPromise = null;
 var USE_MEMORY_ONLY = process.env.VAANI_IN_MEMORY_DB === "1" || process.env.VERCEL === "1";
 function loadDb() {
   if (memoryState) return memoryState;
   if (!USE_MEMORY_ONLY && fs.existsSync(DB_FILE)) {
     try {
       const raw = fs.readFileSync(DB_FILE, "utf-8");
-      memoryState = JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (!parsed.ipSessions) parsed.ipSessions = {};
+      memoryState = parsed;
       return memoryState;
     } catch {
     }
@@ -222,14 +559,115 @@ function loadDb() {
   saveDb();
   return memoryState;
 }
+async function ensureDbHydrated() {
+  const db = loadDb();
+  if (!supabaseHydrationPromise) {
+    supabaseHydrationPromise = hydrateDbFromSupabase(db);
+  }
+  await supabaseHydrationPromise;
+  return db;
+}
 function saveDb() {
-  if (USE_MEMORY_ONLY || !memoryState) return;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), "utf-8");
+  if (!memoryState) return;
+  if (!USE_MEMORY_ONLY) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), "utf-8");
+  }
+  void syncStateToSupabase(memoryState);
 }
 function sanitizeUser(user) {
   const { passwordHash: _, ...rest } = user;
   return rest;
+}
+
+// server/mailer.ts
+import nodemailer from "nodemailer";
+function buildWelcomeHtml({ name, businessName, appUrl }) {
+  const baseUrl = appUrl.replace(/\/+$/, "");
+  const customizeUrl = `${baseUrl}/onboarding`;
+  const subject = `Welcome to VaaniFlow, ${name}! Customize your workspace`;
+  const html = `
+  <div style="font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px 24px; background: #ffffff; color: #202820; border: 1px solid #E5E8E2; border-radius: 16px;">
+    <div style="margin-bottom: 18px;">
+      <span style="display: inline-block; background: #294B38; color: #ffffff; font-weight: 800; font-size: 14px; padding: 6px 12px; border-radius: 10px;">VaaniFlow</span>
+    </div>
+    <h1 style="font-size: 22px; font-weight: 800; margin: 0 0 10px; color: #202820;">
+      Namaste ${name}, welcome to VaaniFlow!
+    </h1>
+    <p style="font-size: 14px; line-height: 1.6; color: #555E55; margin: 0 0 16px;">
+      Your voice-first workspace for <strong>${businessName}</strong> is ready. You can manage billing, Khatabook udhaar, inventory, and GST PDF invoices completely hands-free in Hinglish &amp; 9 Indian languages.
+    </p>
+    <div style="margin: 24px 0;">
+      <a href="${customizeUrl}" style="display: inline-block; background: #294B38; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 22px; border-radius: 12px;">
+        Open Website &amp; Customize Workspace &rarr;
+      </a>
+    </div>
+    <p style="font-size: 12px; color: #777F77; line-height: 1.5; margin: 0 0 8px;">
+      Or copy this link into your browser:<br />
+      <a href="${customizeUrl}" style="color: #294B38;">${customizeUrl}</a>
+    </p>
+    <hr style="border: none; border-top: 1px solid #E5E8E2; margin: 20px 0;" />
+    <p style="font-size: 11px; color: #8A928A; margin: 0;">
+      VaaniFlow \u2014 Voice-First Business OS \u2022 <a href="${baseUrl}" style="color: #294B38;">${baseUrl}</a>
+    </p>
+  </div>`;
+  const text = `Namaste ${name}, welcome to VaaniFlow!
+
+Your workspace for ${businessName} is ready.
+
+Open VaaniFlow & customize your workspace:
+${customizeUrl}
+
+Visit website: ${baseUrl}
+`;
+  return { subject, html, text };
+}
+async function sendWelcomeEmail(payload) {
+  if (!payload.to) return { sent: false, error: "Recipient email missing" };
+  const { subject, html, text } = buildWelcomeHtml(payload);
+  const from = process.env.EMAIL_FROM || process.env.SMTP_USER || "VaaniFlow <onboarding@vaaniflow.in>";
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ from, to: [payload.to], subject, html, text })
+      });
+      if (!res.ok) {
+        const errBody = await res.text();
+        console.warn("[mailer] Resend failed:", errBody);
+        return { sent: false, provider: "resend", error: errBody };
+      }
+      return { sent: true, provider: "resend" };
+    } catch (err) {
+      return { sent: false, provider: "resend", error: err.message };
+    }
+  }
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: Number(process.env.SMTP_PORT) === 465,
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS
+        }
+      });
+      await transporter.sendMail({ from, to: payload.to, subject, html, text });
+      return { sent: true, provider: "smtp" };
+    } catch (err) {
+      console.warn("[mailer] SMTP failed:", err.message);
+      return { sent: false, provider: "smtp", error: err.message };
+    }
+  }
+  console.info(
+    `[mailer] Welcome email skipped (no RESEND_API_KEY or SMTP_* configured). Would send to ${payload.to} -> ${payload.appUrl.replace(/\/+$/, "")}/onboarding`
+  );
+  return { sent: false, error: "Email provider not configured" };
 }
 
 // server/index.ts
@@ -309,6 +747,8 @@ async function getOllamaStatus() {
 }
 async function parseVoiceCommand(transcript, context) {
   const cleanTranscript = transcript.trim();
+  const mathResult = parseMathCommand(cleanTranscript, context);
+  if (mathResult) return mathResult;
   const status = await getOllamaStatus();
   if (status.available && status.activeModel) {
     try {
@@ -389,8 +829,8 @@ Return ONLY valid JSON with this exact shape:
   };
 }
 function evaluateSpokenMath(input) {
-  const normalized = input.toLowerCase().replace(/kitna hua|kitna|total|calculate|hisab|batao|equals|=/g, "").replace(/\b(into|guna|times|x|multiply by)\b/g, "*").replace(/\b(plus|jod|add)\b/g, "+").replace(/\b(minus|ghata|less)\b/g, "-").replace(/\b(divide|divided by|bhag)\b/g, "/").replace(/[^0-9+\-*/().\s]/g, " ").trim();
-  if (!normalized || !/\d/.test(normalized) || !/[+\-*/]/.test(normalized)) {
+  const normalized = input.toLowerCase().replace(/kitna hua|kitna|total|calculate|hisab|batao|equals|=/g, "").replace(/[×✕]/g, "*").replace(/[÷]/g, "/").replace(/[−–]/g, "-").replace(/(\d)\s*x\s*(?=\d)/g, "$1*").replace(/\b(into|guna|times|x|multiply by)\b/g, "*").replace(/\b(plus|jod|add)\b/g, "+").replace(/\b(minus|ghata|less)\b/g, "-").replace(/\b(divide by|divided by|divide|bhag)\b/g, "/").replace(/\b(rupees?|rs)\b\.?/g, " ").replace(/,/g, "").replace(/[^0-9a-z+\-*/().\s]/g, " ").trim();
+  if (!normalized || /[a-z]/.test(normalized) || /\d\s+\d/.test(normalized) || !/\d/.test(normalized) || !/[+\-*/]/.test(normalized)) {
     return null;
   }
   try {
@@ -404,6 +844,19 @@ function evaluateSpokenMath(input) {
     return null;
   }
   return null;
+}
+function parseMathCommand(transcript, context) {
+  if (context.mode === "onboarding" || context.mode === "staff_learn") return null;
+  const math = evaluateSpokenMath(transcript);
+  if (!math || /kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(transcript)) return null;
+  return {
+    intent: "calculate",
+    engine: "fallback",
+    transcript,
+    englishSummary: `${math.expression} = ${math.result}`,
+    confidence: 0.94,
+    data: { expression: math.expression, calcResult: math.result }
+  };
 }
 var HINDI_ENGLISH_DICT = {
   aata: "Wheat Flour (Atta)",
@@ -432,6 +885,56 @@ function translateItemName(raw) {
 }
 function fallbackParse(transcript, context) {
   const lower = transcript.toLowerCase();
+  if (/download.*(pdf|bill|invoice)|(pdf|bill|invoice).*download/i.test(lower)) {
+    return {
+      intent: "download_pdf",
+      engine: "fallback",
+      transcript,
+      englishSummary: "Downloading latest detailed bill PDF",
+      confidence: 0.95,
+      data: {}
+    };
+  }
+  if (/(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada).*(?:mein|karo|language|switch|change|set)|(?:language|bhasha).*(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada)/i.test(lower)) {
+    let uiLangCode = "hi";
+    if (/english/i.test(lower)) uiLangCode = "en";
+    else if (/marathi/i.test(lower)) uiLangCode = "mr";
+    else if (/tamil/i.test(lower)) uiLangCode = "ta";
+    else if (/telugu/i.test(lower)) uiLangCode = "te";
+    else if (/bengali/i.test(lower)) uiLangCode = "bn";
+    else if (/gujarati/i.test(lower)) uiLangCode = "gu";
+    else if (/punjabi/i.test(lower)) uiLangCode = "pa";
+    else if (/kannada/i.test(lower)) uiLangCode = "kn";
+    return {
+      intent: "set_language",
+      engine: "fallback",
+      transcript,
+      englishSummary: `Switching website language`,
+      confidence: 0.95,
+      data: { uiLangCode }
+    };
+  }
+  if (/\b(open|kholo|jao|dikhao|show|go to)\b/i.test(lower)) {
+    let route = "";
+    if (/khatabook|khata/i.test(lower)) route = "/khatabook";
+    else if (/billing|bill page|calculator/i.test(lower)) route = "/billing";
+    else if (/inventory|stock/i.test(lower)) route = "/inventory";
+    else if (/site/i.test(lower)) route = "/sites";
+    else if (/invoice/i.test(lower)) route = "/invoices";
+    else if (/learning|training|staff|sop/i.test(lower)) route = "/learning";
+    else if (/setting|customize/i.test(lower)) route = "/settings";
+    else if (/home|dashboard/i.test(lower)) route = "/dashboard";
+    if (route) {
+      return {
+        intent: "navigate",
+        engine: "fallback",
+        transcript,
+        englishSummary: `Opening ${route.replace("/", "")}`,
+        confidence: 0.95,
+        data: { route }
+      };
+    }
+  }
   if (context.mode === "onboarding") {
     let role = context.role;
     if (/wholesal|distributor|thok/i.test(lower)) role = "wholesaler";
@@ -477,17 +980,8 @@ function fallbackParse(transcript, context) {
       data: { answer }
     };
   }
-  const math = evaluateSpokenMath(transcript);
-  if (math && !/kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(lower)) {
-    return {
-      intent: "calculate",
-      engine: "fallback",
-      transcript,
-      englishSummary: `${math.expression} = ${math.result}`,
-      confidence: 0.94,
-      data: { expression: math.expression, calcResult: math.result }
-    };
-  }
+  const mathResult = parseMathCommand(transcript, context);
+  if (mathResult) return mathResult;
   if (/stock|inventory|add kar|jod do|godown/i.test(lower) && !/udhaar|bill|site/i.test(lower)) {
     const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z\s]+?)(?:\s+stock|\s+inventory|$)/i);
     const qty = match ? Number(match[1]) : 10;
@@ -648,17 +1142,62 @@ try {
 } catch {
 }
 var execFileAsync = promisify(execFile);
+function getClientIp(req) {
+  const fwd = req.headers["x-forwarded-for"];
+  const raw = Array.isArray(fwd) ? fwd[0] : typeof fwd === "string" ? fwd.split(",")[0] : req.headers["x-real-ip"] || req.ip || req.socket.remoteAddress || "unknown";
+  return raw.trim().replace(/^::ffff:/, "") || "unknown";
+}
+function getAppUrl(req) {
+  if (process.env.APP_URL) return process.env.APP_URL;
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && origin.startsWith("http")) return origin;
+  const host = req.headers.host;
+  if (typeof host === "string" && host) {
+    const proto = host.includes("localhost") || host.includes("127.0.0.1") ? "http" : "https";
+    return `${proto}://${host}`;
+  }
+  return "https://vaani-flow-theta.vercel.app";
+}
+function recordIpSession(req, db, user, token) {
+  const ipAddress = getClientIp(req);
+  if (!ipAddress || ipAddress === "unknown") return;
+  db.ipSessions[ipAddress] = {
+    ipAddress,
+    userId: user.id,
+    token,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
 function createApp() {
   const app2 = express();
+  app2.set("trust proxy", true);
   app2.use(express.json({ limit: "10mb" }));
+  app2.use("/api", async (_req, _res, next) => {
+    await ensureDbHydrated();
+    next();
+  });
   function getAuthUser(req) {
     const header = req.headers.authorization || "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
     if (!token) return null;
     const db = loadDb();
     const userId = db.sessions[token];
-    if (!userId) return null;
-    return db.users.find((u) => u.id === userId) ?? null;
+    if (userId) {
+      const found = db.users.find((u) => u.id === userId);
+      if (found) return found;
+    }
+    const tokenUser = verifySessionToken(token);
+    if (!tokenUser) return null;
+    let existing = db.users.find((u) => u.id === tokenUser.id);
+    if (!existing) {
+      existing = {
+        ...tokenUser,
+        passwordHash: hashPassword(crypto2.randomUUID())
+      };
+      db.users.push(existing);
+    }
+    db.sessions[token] = existing.id;
+    return existing;
   }
   function requireAuth(req, res, next) {
     const user = getAuthUser(req);
@@ -671,7 +1210,7 @@ function createApp() {
   }
   app2.get("/api/health", async (_req, res) => {
     const ollama = await getOllamaStatus();
-    res.json({ ok: true, ollama });
+    res.json({ ok: true, ollama, supabase: isSupabaseEnabled() });
   });
   app2.get("/api/ollama/status", async (_req, res) => {
     const ollama = await getOllamaStatus();
@@ -707,9 +1246,18 @@ function createApp() {
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     db.users.push(newUser);
-    const token = crypto2.randomUUID();
+    const token = signSessionToken(newUser);
     db.sessions[token] = newUser.id;
+    recordIpSession(req, db, newUser, token);
     saveDb();
+    if (newUser.email) {
+      void sendWelcomeEmail({
+        to: newUser.email,
+        name: newUser.name,
+        businessName: newUser.businessName,
+        appUrl: getAppUrl(req)
+      });
+    }
     res.status(201).json({ token, user: sanitizeUser(newUser) });
   });
   app2.post("/api/auth/login", (req, res) => {
@@ -727,8 +1275,9 @@ function createApp() {
       res.status(401).json({ error: "Invalid credentials." });
       return;
     }
-    const token = crypto2.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
   });
@@ -766,6 +1315,7 @@ function createApp() {
       }
       const db = loadDb();
       let user = db.users.find((u) => u.email?.toLowerCase() === payload.email.toLowerCase());
+      const isNewUser = !user;
       if (!user) {
         user = {
           id: `usr-${crypto2.randomUUID().slice(0, 8)}`,
@@ -783,9 +1333,18 @@ function createApp() {
         };
         db.users.push(user);
       }
-      const token = crypto2.randomUUID();
+      const token = signSessionToken(user);
       db.sessions[token] = user.id;
+      recordIpSession(req, db, user, token);
       saveDb();
+      if (isNewUser && user.email) {
+        void sendWelcomeEmail({
+          to: user.email,
+          name: user.name,
+          businessName: user.businessName,
+          appUrl: getAppUrl(req)
+        });
+      }
       res.json({ token, user: sanitizeUser(user) });
     } catch {
       res.status(500).json({ error: "Failed to verify Google login." });
@@ -796,10 +1355,54 @@ function createApp() {
     const db = loadDb();
     const targetId = role === "field_worker" ? "demo-field-1" : "demo-shop-1";
     const user = db.users.find((u) => u.id === targetId) ?? db.users[0];
-    const token = crypto2.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
+  });
+  app2.get("/api/auth/auto-login", async (req, res) => {
+    const ip = getClientIp(req);
+    if (!ip || ip === "unknown") {
+      res.json({ authenticated: false });
+      return;
+    }
+    const db = loadDb();
+    let ipSession = db.ipSessions[ip];
+    if (!ipSession) {
+      const remote = await getIpSessionFromSupabase(ip);
+      if (remote) {
+        ipSession = remote;
+        db.ipSessions[ip] = remote;
+      }
+    }
+    if (!ipSession) {
+      res.json({ authenticated: false });
+      return;
+    }
+    const user = db.users.find((u) => u.id === ipSession.userId);
+    if (!user) {
+      res.json({ authenticated: false });
+      return;
+    }
+    const freshToken = signSessionToken(user);
+    db.sessions[freshToken] = user.id;
+    recordIpSession(req, db, user, freshToken);
+    saveDb();
+    res.json({ authenticated: true, token: freshToken, user: sanitizeUser(user) });
+  });
+  app2.post("/api/auth/logout", (req, res) => {
+    const ip = getClientIp(req);
+    const db = loadDb();
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (token) delete db.sessions[token];
+    if (ip && db.ipSessions[ip]) {
+      delete db.ipSessions[ip];
+      void deleteIpSessionInSupabase(ip);
+    }
+    saveDb();
+    res.json({ ok: true });
   });
   app2.get("/api/auth/me", requireAuth, (req, res) => {
     const user = req.user;
@@ -815,8 +1418,12 @@ function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     user.onboarded = true;
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
-    res.json({ user: sanitizeUser(user) });
+    res.json({ token, user: sanitizeUser(user) });
   });
   app2.put("/api/settings", requireAuth, (req, res) => {
     const user = req.user;
@@ -828,8 +1435,12 @@ function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
-    res.json({ user: sanitizeUser(user) });
+    res.json({ token, user: sanitizeUser(user) });
   });
   app2.post("/api/voice/parse", requireAuth, async (req, res) => {
     const user = req.user;
@@ -1067,6 +1678,37 @@ function createApp() {
     saveDb();
     res.status(201).json({ item });
   });
+  app2.patch("/api/inventory/:id", requireAuth, (req, res) => {
+    const user = req.user;
+    const { id } = req.params;
+    const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: "Item not found" });
+    db.inventory[idx] = {
+      ...db.inventory[idx],
+      ...name !== void 0 && { name },
+      ...stock !== void 0 && { stock: Number(stock) },
+      ...unit !== void 0 && { unit },
+      ...costPrice !== void 0 && { costPrice: Number(costPrice) },
+      ...sellPrice !== void 0 && { sellPrice: Number(sellPrice) },
+      ...lowStockThreshold !== void 0 && { lowStockThreshold: Number(lowStockThreshold) },
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    saveDb();
+    res.json({ item: db.inventory[idx] });
+  });
+  app2.delete("/api/inventory/:id", requireAuth, (req, res) => {
+    const user = req.user;
+    const { id } = req.params;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: "Item not found" });
+    db.inventory.splice(idx, 1);
+    saveDb();
+    void deleteInventoryInSupabase(String(id));
+    res.json({ success: true });
+  });
   app2.get("/api/khata", requireAuth, (req, res) => {
     const user = req.user;
     const dateFilter = typeof req.query.date === "string" ? req.query.date : "";
@@ -1074,12 +1716,16 @@ function createApp() {
     const allEntries = db.khata.filter((k) => k.userId === user.id);
     const entries = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
     const totalSales = entries.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0);
-    const totalUdhaar = entries.filter((e) => e.type === "udhaar").reduce((s, e) => s + e.totalAmount, 0);
+    const totalUdhaar = entries.filter((e) => e.type === "udhaar").reduce(
+      (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
+      0
+    );
+    const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
     const totalExpenses = entries.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0);
     const netProfit = entries.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar, totalExpenses, netProfit }
+      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit }
     });
   });
   app2.post("/api/khata", requireAuth, (req, res) => {
@@ -1102,6 +1748,38 @@ function createApp() {
     db.khata.unshift(entry);
     saveDb();
     res.status(201).json({ entry });
+  });
+  app2.patch("/api/khata/:id/payment", requireAuth, (req, res) => {
+    const user = req.user;
+    const amount = Number(req.body?.amount);
+    const paymentAmount = Math.round(amount * 100) / 100;
+    if (!Number.isFinite(amount) || paymentAmount <= 0) {
+      res.status(400).json({ error: "Payment amount must be greater than zero." });
+      return;
+    }
+    const db = loadDb();
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === user.id);
+    if (!entry) {
+      res.status(404).json({ error: "Udhaar entry not found." });
+      return;
+    }
+    if (entry.type !== "udhaar") {
+      res.status(400).json({ error: "Payments can only be recorded for udhaar entries." });
+      return;
+    }
+    const paidAmount = Math.min(entry.totalAmount, Math.max(0, entry.paidAmount ?? 0));
+    const remainingAmount = Math.max(0, Math.round((entry.totalAmount - paidAmount) * 100) / 100);
+    if (remainingAmount === 0) {
+      res.status(400).json({ error: "This udhaar is already fully paid." });
+      return;
+    }
+    if (paymentAmount > remainingAmount) {
+      res.status(400).json({ error: `Payment cannot exceed the remaining balance of ${remainingAmount}.` });
+      return;
+    }
+    entry.paidAmount = Math.round((paidAmount + paymentAmount) * 100) / 100;
+    saveDb();
+    res.json({ entry });
   });
   app2.get("/api/sites/materials", requireAuth, (req, res) => {
     const user = req.user;

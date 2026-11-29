@@ -61,6 +61,9 @@ export async function parseVoiceCommand(
   context: VoiceParseContext,
 ): Promise<VoiceParseResult> {
   const cleanTranscript = transcript.trim();
+  const mathResult = parseMathCommand(cleanTranscript, context);
+  if (mathResult) return mathResult;
+
   const status = await getOllamaStatus();
 
   if (status.available && status.activeModel) {
@@ -169,14 +172,26 @@ export function evaluateSpokenMath(input: string): { expression: string; result:
   const normalized = input
     .toLowerCase()
     .replace(/kitna hua|kitna|total|calculate|hisab|batao|equals|=/g, '')
+    .replace(/[×✕]/g, '*')
+    .replace(/[÷]/g, '/')
+    .replace(/[−–]/g, '-')
+    .replace(/(\d)\s*x\s*(?=\d)/g, '$1*')
     .replace(/\b(into|guna|times|x|multiply by)\b/g, '*')
     .replace(/\b(plus|jod|add)\b/g, '+')
     .replace(/\b(minus|ghata|less)\b/g, '-')
-    .replace(/\b(divide|divided by|bhag)\b/g, '/')
-    .replace(/[^0-9+\-*/().\s]/g, ' ')
+    .replace(/\b(divide by|divided by|divide|bhag)\b/g, '/')
+    .replace(/\b(rupees?|rs)\b\.?/g, ' ')
+    .replace(/,/g, '')
+    .replace(/[^0-9a-z+\-*/().\s]/g, ' ')
     .trim();
 
-  if (!normalized || !/\d/.test(normalized) || !/[+\-*/]/.test(normalized)) {
+  if (
+    !normalized ||
+    /[a-z]/.test(normalized) ||
+    /\d\s+\d/.test(normalized) ||
+    !/\d/.test(normalized) ||
+    !/[+\-*/]/.test(normalized)
+  ) {
     return null;
   }
 
@@ -192,6 +207,25 @@ export function evaluateSpokenMath(input: string): { expression: string; result:
     return null;
   }
   return null;
+}
+
+function parseMathCommand(
+  transcript: string,
+  context: VoiceParseContext,
+): VoiceParseResult | null {
+  if (context.mode === 'onboarding' || context.mode === 'staff_learn') return null;
+
+  const math = evaluateSpokenMath(transcript);
+  if (!math || /kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(transcript)) return null;
+
+  return {
+    intent: 'calculate',
+    engine: 'fallback',
+    transcript,
+    englishSummary: `${math.expression} = ${math.result}`,
+    confidence: 0.94,
+    data: { expression: math.expression, calcResult: math.result },
+  };
 }
 
 const HINDI_ENGLISH_DICT: Record<string, string> = {
@@ -225,6 +259,60 @@ function translateItemName(raw: string): string {
 
 export function fallbackParse(transcript: string, context: VoiceParseContext): VoiceParseResult {
   const lower = transcript.toLowerCase();
+
+  // 0. Global Voice Navigation, Language Switch & PDF Download (Hands-Free Control)
+  if (/download.*(pdf|bill|invoice)|(pdf|bill|invoice).*download/i.test(lower)) {
+    return {
+      intent: 'download_pdf',
+      engine: 'fallback',
+      transcript,
+      englishSummary: 'Downloading latest detailed bill PDF',
+      confidence: 0.95,
+      data: {},
+    };
+  }
+
+  if (/(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada).*(?:mein|karo|language|switch|change|set)|(?:language|bhasha).*(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada)/i.test(lower)) {
+    let uiLangCode: 'en' | 'hi' | 'mr' | 'ta' | 'te' | 'bn' | 'gu' | 'pa' | 'kn' = 'hi';
+    if (/english/i.test(lower)) uiLangCode = 'en';
+    else if (/marathi/i.test(lower)) uiLangCode = 'mr';
+    else if (/tamil/i.test(lower)) uiLangCode = 'ta';
+    else if (/telugu/i.test(lower)) uiLangCode = 'te';
+    else if (/bengali/i.test(lower)) uiLangCode = 'bn';
+    else if (/gujarati/i.test(lower)) uiLangCode = 'gu';
+    else if (/punjabi/i.test(lower)) uiLangCode = 'pa';
+    else if (/kannada/i.test(lower)) uiLangCode = 'kn';
+    return {
+      intent: 'set_language',
+      engine: 'fallback',
+      transcript,
+      englishSummary: `Switching website language`,
+      confidence: 0.95,
+      data: { uiLangCode },
+    };
+  }
+
+  if (/\b(open|kholo|jao|dikhao|show|go to)\b/i.test(lower)) {
+    let route = '';
+    if (/khatabook|khata/i.test(lower)) route = '/khatabook';
+    else if (/billing|bill page|calculator/i.test(lower)) route = '/billing';
+    else if (/inventory|stock/i.test(lower)) route = '/inventory';
+    else if (/site/i.test(lower)) route = '/sites';
+    else if (/invoice/i.test(lower)) route = '/invoices';
+    else if (/learning|training|staff|sop/i.test(lower)) route = '/learning';
+    else if (/setting|customize/i.test(lower)) route = '/settings';
+    else if (/home|dashboard/i.test(lower)) route = '/dashboard';
+    if (route) {
+      return {
+        intent: 'navigate',
+        engine: 'fallback',
+        transcript,
+        englishSummary: `Opening ${route.replace('/', '')}`,
+        confidence: 0.95,
+        data: { route },
+      };
+    }
+  }
 
   // 1. Onboarding mode
   if (context.mode === 'onboarding') {
@@ -290,17 +378,8 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   }
 
   // 3. Voice Calculator
-  const math = evaluateSpokenMath(transcript);
-  if (math && !/kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(lower)) {
-    return {
-      intent: 'calculate',
-      engine: 'fallback',
-      transcript,
-      englishSummary: `${math.expression} = ${math.result}`,
-      confidence: 0.94,
-      data: { expression: math.expression, calcResult: math.result },
-    };
-  }
+  const mathResult = parseMathCommand(transcript, context);
+  if (mathResult) return mathResult;
 
   // 4. Inventory Add
   if (/stock|inventory|add kar|jod do|godown/i.test(lower) && !/udhaar|bill|site/i.test(lower)) {

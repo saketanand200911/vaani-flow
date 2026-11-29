@@ -41,7 +41,7 @@ export default function VoiceCommandBar({
         ? 'speaking'
         : 'idle';
 
-  async function handleParse(inputText?: string) {
+  async function handleParse(inputText?: string, autoSave = false) {
     const text = (inputText ?? transcript).trim();
     if (!text) return;
     setParsing(true);
@@ -51,12 +51,29 @@ export default function VoiceCommandBar({
         method: 'POST',
         body: JSON.stringify({ transcript: text, mode: 'workspace' }),
       });
-      setPreview(res);
       if (res.intent === 'calculate' && res.data.calcResult !== undefined) {
+        setPreview(res);
         speakText(`Total is ${res.data.calcResult}`);
-      } else if (res.intent === 'staff_learn' && res.data.answer) {
-        speakText(res.data.answer);
+        return;
       }
+      if (res.intent === 'staff_learn' && res.data.answer) {
+        setPreview(res);
+        speakText(res.data.answer);
+        return;
+      }
+      if (autoSave && (res.intent === 'bill' || res.intent === 'udhaar' || res.intent === 'inventory_add' || res.intent === 'site_material' || res.intent === 'field_invoice')) {
+        const execRes = await apiFetch<Record<string, unknown>>('/api/voice/execute', {
+          method: 'POST',
+          body: JSON.stringify(res),
+        });
+        onExecuted(res, execRes);
+        setStatusMsg(`Auto-Saved: ${res.englishSummary}`);
+        speakText(`Saved. ${res.englishSummary}`);
+        setPreview(null);
+        setTranscript('');
+        return;
+      }
+      setPreview(res);
     } catch (err) {
       setStatusMsg((err as Error).message);
     } finally {
@@ -87,7 +104,9 @@ export default function VoiceCommandBar({
     if (listening) {
       stopListening();
     } else {
-      startListening((spoken) => setTranscript(spoken));
+      startListening((spoken) => setTranscript(spoken), {
+        onFinal: (finalText) => handleParse(finalText, true),
+      });
     }
   }
 

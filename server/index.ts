@@ -4,13 +4,24 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  ensureDbHydrated,
   hashPassword,
   loadDb,
   sanitizeUser,
   saveDb,
+  signSessionToken,
   todayISO,
+  verifySessionToken,
+  type DatabaseState,
   type StoredUser,
 } from './db.ts';
+import {
+  deleteInventoryInSupabase,
+  deleteIpSessionInSupabase,
+  getIpSessionFromSupabase,
+  isSupabaseEnabled,
+} from './supabase.ts';
+import { sendWelcomeEmail } from './mailer.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getOllamaStatus, parseVoiceCommand } from './ollamaAgent.ts';
@@ -26,18 +37,75 @@ const execFileAsync = promisify(execFile);
 import type { ModuleId, SupportedLanguage, UserRole, VoiceParseResult } from '../shared/types.ts';
 import { TRADE_PRESETS } from '../shared/tradeConfig.ts';
 
+export function getClientIp(req: express.Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = Array.isArray(fwd)
+    ? fwd[0]
+    : typeof fwd === 'string'
+      ? fwd.split(',')[0]
+      : (req.headers['x-real-ip'] as string) || req.ip || req.socket.remoteAddress || 'unknown';
+  return raw.trim().replace(/^::ffff:/, '') || 'unknown';
+}
+
+function getAppUrl(req: express.Request): string {
+  if (process.env.APP_URL) return process.env.APP_URL;
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && origin.startsWith('http')) return origin;
+  const host = req.headers.host;
+  if (typeof host === 'string' && host) {
+    const proto = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+    return `${proto}://${host}`;
+  }
+  return 'https://vaani-flow-theta.vercel.app';
+}
+
+function recordIpSession(req: express.Request, db: DatabaseState, user: StoredUser, token: string): void {
+  const ipAddress = getClientIp(req);
+  if (!ipAddress || ipAddress === 'unknown') return;
+  db.ipSessions[ipAddress] = {
+    ipAddress,
+    userId: user.id,
+    token,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function createApp() {
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '10mb' }));
+  app.use('/api', async (_req, _res, next) => {
+    await ensureDbHydrated();
+    next();
+  });
 
   function getAuthUser(req: express.Request): StoredUser | null {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) return null;
     const db = loadDb();
+
+    // 1. Check in-memory/file session map
     const userId = db.sessions[token];
-    if (!userId) return null;
-    return db.users.find((u) => u.id === userId) ?? null;
+    if (userId) {
+      const found = db.users.find((u) => u.id === userId);
+      if (found) return found;
+    }
+
+    // 2. Stateless HMAC token fallback (survives Vercel serverless cold starts)
+    const tokenUser = verifySessionToken(token);
+    if (!tokenUser) return null;
+
+    let existing = db.users.find((u) => u.id === tokenUser.id);
+    if (!existing) {
+      existing = {
+        ...tokenUser,
+        passwordHash: hashPassword(crypto.randomUUID()),
+      };
+      db.users.push(existing);
+    }
+    db.sessions[token] = existing.id;
+    return existing;
   }
 
   function requireAuth(
@@ -57,7 +125,7 @@ export function createApp() {
   // Health & Ollama status
   app.get('/api/health', async (_req, res) => {
     const ollama = await getOllamaStatus();
-    res.json({ ok: true, ollama });
+    res.json({ ok: true, ollama, supabase: isSupabaseEnabled() });
   });
 
   app.get('/api/ollama/status', async (_req, res) => {
@@ -106,9 +174,19 @@ export function createApp() {
     };
 
     db.users.push(newUser);
-    const token = crypto.randomUUID();
+    const token = signSessionToken(newUser);
     db.sessions[token] = newUser.id;
+    recordIpSession(req, db, newUser, token);
     saveDb();
+
+    if (newUser.email) {
+      void sendWelcomeEmail({
+        to: newUser.email,
+        name: newUser.name,
+        businessName: newUser.businessName,
+        appUrl: getAppUrl(req),
+      });
+    }
 
     res.status(201).json({ token, user: sanitizeUser(newUser) });
   });
@@ -132,8 +210,9 @@ export function createApp() {
       return;
     }
 
-    const token = crypto.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
   });
@@ -186,6 +265,7 @@ export function createApp() {
 
       const db = loadDb();
       let user = db.users.find((u) => u.email?.toLowerCase() === payload.email!.toLowerCase());
+      const isNewUser = !user;
 
       if (!user) {
         user = {
@@ -205,9 +285,20 @@ export function createApp() {
         db.users.push(user);
       }
 
-      const token = crypto.randomUUID();
+      const token = signSessionToken(user);
       db.sessions[token] = user.id;
+      recordIpSession(req, db, user, token);
       saveDb();
+
+      if (isNewUser && user.email) {
+        void sendWelcomeEmail({
+          to: user.email,
+          name: user.name,
+          businessName: user.businessName,
+          appUrl: getAppUrl(req),
+        });
+      }
+
       res.json({ token, user: sanitizeUser(user) });
     } catch {
       res.status(500).json({ error: 'Failed to verify Google login.' });
@@ -220,10 +311,61 @@ export function createApp() {
     const db = loadDb();
     const targetId = role === 'field_worker' ? 'demo-field-1' : 'demo-shop-1';
     const user = db.users.find((u) => u.id === targetId) ?? db.users[0];
-    const token = crypto.randomUUID();
+    const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
+  });
+
+  // Auth: Auto-login by client IP address
+  app.get('/api/auth/auto-login', async (req, res) => {
+    const ip = getClientIp(req);
+    if (!ip || ip === 'unknown') {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const db = loadDb();
+    let ipSession = db.ipSessions[ip];
+    if (!ipSession) {
+      const remote = await getIpSessionFromSupabase(ip);
+      if (remote) {
+        ipSession = remote;
+        db.ipSessions[ip] = remote;
+      }
+    }
+    if (!ipSession) {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const user = db.users.find((u) => u.id === ipSession.userId);
+    if (!user) {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const freshToken = signSessionToken(user);
+    db.sessions[freshToken] = user.id;
+    recordIpSession(req, db, user, freshToken);
+    saveDb();
+    res.json({ authenticated: true, token: freshToken, user: sanitizeUser(user) });
+  });
+
+  // Auth: Logout (clears IP-based persistent session as well)
+  app.post('/api/auth/logout', (req, res) => {
+    const ip = getClientIp(req);
+    const db = loadDb();
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (token) delete db.sessions[token];
+    if (ip && db.ipSessions[ip]) {
+      delete db.ipSessions[ip];
+      void deleteIpSessionInSupabase(ip);
+    }
+    saveDb();
+    res.json({ ok: true });
   });
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
@@ -250,9 +392,13 @@ export function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     user.onboarded = true;
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
 
-    res.json({ user: sanitizeUser(user) });
+    res.json({ token, user: sanitizeUser(user) });
   });
 
   app.put('/api/settings', requireAuth, (req, res) => {
@@ -266,9 +412,13 @@ export function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
+    const db = loadDb();
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
 
-    res.json({ user: sanitizeUser(user) });
+    res.json({ token, user: sanitizeUser(user) });
   });
 
   // Core Multilingual Voice Engine (Ollama + Fallback)
@@ -544,6 +694,41 @@ export function createApp() {
     res.status(201).json({ item });
   });
 
+  // Edit inventory item
+  app.patch('/api/inventory/:id', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { id } = req.params;
+    const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: 'Item not found' });
+    db.inventory[idx] = {
+      ...db.inventory[idx],
+      ...(name !== undefined && { name }),
+      ...(stock !== undefined && { stock: Number(stock) }),
+      ...(unit !== undefined && { unit }),
+      ...(costPrice !== undefined && { costPrice: Number(costPrice) }),
+      ...(sellPrice !== undefined && { sellPrice: Number(sellPrice) }),
+      ...(lowStockThreshold !== undefined && { lowStockThreshold: Number(lowStockThreshold) }),
+      updatedAt: new Date().toISOString(),
+    };
+    saveDb();
+    res.json({ item: db.inventory[idx] });
+  });
+
+  // Delete inventory item
+  app.delete('/api/inventory/:id', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { id } = req.params;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: 'Item not found' });
+    db.inventory.splice(idx, 1);
+    saveDb();
+    void deleteInventoryInSupabase(String(id));
+    res.json({ success: true });
+  });
+
   // Khatabook + Date Filter + Profit/Loss
   app.get('/api/khata', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
@@ -557,7 +742,11 @@ export function createApp() {
       .reduce((s, e) => s + e.totalAmount, 0);
     const totalUdhaar = entries
       .filter((e) => e.type === 'udhaar')
-      .reduce((s, e) => s + e.totalAmount, 0);
+      .reduce(
+        (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
+        0,
+      );
+    const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
     const totalExpenses = entries
       .filter((e) => e.type === 'expense')
       .reduce((s, e) => s + e.totalAmount, 0);
@@ -565,7 +754,7 @@ export function createApp() {
 
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar, totalExpenses, netProfit },
+      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit },
     });
   });
 
@@ -589,6 +778,42 @@ export function createApp() {
     db.khata.unshift(entry);
     saveDb();
     res.status(201).json({ entry });
+  });
+
+  app.patch('/api/khata/:id/payment', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const amount = Number(req.body?.amount);
+    const paymentAmount = Math.round(amount * 100) / 100;
+    if (!Number.isFinite(amount) || paymentAmount <= 0) {
+      res.status(400).json({ error: 'Payment amount must be greater than zero.' });
+      return;
+    }
+
+    const db = loadDb();
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === user.id);
+    if (!entry) {
+      res.status(404).json({ error: 'Udhaar entry not found.' });
+      return;
+    }
+    if (entry.type !== 'udhaar') {
+      res.status(400).json({ error: 'Payments can only be recorded for udhaar entries.' });
+      return;
+    }
+
+    const paidAmount = Math.min(entry.totalAmount, Math.max(0, entry.paidAmount ?? 0));
+    const remainingAmount = Math.max(0, Math.round((entry.totalAmount - paidAmount) * 100) / 100);
+    if (remainingAmount === 0) {
+      res.status(400).json({ error: 'This udhaar is already fully paid.' });
+      return;
+    }
+    if (paymentAmount > remainingAmount) {
+      res.status(400).json({ error: `Payment cannot exceed the remaining balance of ${remainingAmount}.` });
+      return;
+    }
+
+    entry.paidAmount = Math.round((paidAmount + paymentAmount) * 100) / 100;
+    saveDb();
+    res.json({ entry });
   });
 
   // Site Materials

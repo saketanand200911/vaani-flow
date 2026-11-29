@@ -70,6 +70,7 @@ export interface KhataEntry {
   description: string;
   items: BillLineItem[];
   totalAmount: number;
+  paidAmount?: number;
   gstTotal?: number;
   profitAmount: number;
   date: string; // YYYY-MM-DD
@@ -123,6 +124,9 @@ export type VoiceIntentType =
   | 'field_invoice'
   | 'staff_learn'
   | 'onboarding_profile'
+  | 'navigate'
+  | 'set_language'
+  | 'download_pdf'
   | 'unknown';
 
 export interface VoiceParseResult {
@@ -145,6 +149,8 @@ export interface VoiceParseResult {
     dueDate?: string;
     laborCharge?: number;
     answer?: string;
+    route?: string;
+    uiLangCode?: 'en' | 'hi' | 'mr' | 'ta' | 'te' | 'bn' | 'gu' | 'pa' | 'kn';
     onboarding?: {
       role?: UserRole;
       staffType?: StaffType;

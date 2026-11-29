@@ -589,6 +589,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      </main>
 
       <footer className="border-t border-[#DFD4C7] bg-[#F5F1EA] py-7 text-center text-xs font-medium text-[#77736B]">
         VaaniFlow — Voice-First Business OS • Warm, Minimal &amp; Hands-Free
