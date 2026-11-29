@@ -244,12 +244,12 @@ export default function FloatingVoiceOrb({
 
   return (
     <div
-      className={`fixed right-4 z-50 flex flex-col items-end gap-3 md:bottom-6 md:right-6 ${
-        hasBottomNav ? 'bottom-20' : 'bottom-5'
+      className={`fixed right-3 z-50 flex flex-col items-end gap-3 md:bottom-6 md:right-6 ${
+        hasBottomNav ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))]'
       }`}
     >
       {open && (
-        <div className="w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#B7A394] bg-white p-4 shadow-[0_24px_48px_-16px_rgba(56,40,32,0.28)]">
+        <div className="max-h-[75dvh] w-[340px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-[#B7A394] bg-white p-4 shadow-[0_24px_48px_-16px_rgba(56,40,32,0.28)]">
           <div className="mb-3 flex items-center justify-between border-b border-[#DFD4C7] pb-2">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[#668875]" />

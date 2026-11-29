@@ -65,7 +65,7 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
   ) {
     setError(null);
     if (!SpeechRecognitionCtor) {
-      setError('Live mic requires Chrome or Edge. You can type or use sample chips.');
+      setError('Live mic works in Chrome on Android or Safari on iOS. You can type or use quick chips anytime.');
       return;
     }
 
