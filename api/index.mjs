@@ -959,6 +959,8 @@ function searchCatalog(query, limit = 15) {
   const tokens = q.split(/\s+/).filter((t) => (t.length >= 3 || tokensOrSingle(q)) && !STOP_WORDS.has(t));
   if (tokens.length === 0) return [];
   const scored = [];
+  const SPECIALTY_WORDS = ["cuppa", "cup", "korean", "bbq", "chilly", "chicken", "sauce", "imli", "special", "nutri", "atta", "pazzta", "oats"];
+  const qLower = q.toLowerCase();
   for (const item of catalog) {
     const nameLower = item.name.toLowerCase();
     const brandLower = item.brand.toLowerCase();
@@ -974,7 +976,13 @@ function searchCatalog(query, limit = 15) {
       }
     }
     if (score > 0) {
-      if (nameLower.includes(q)) score += 5;
+      if (nameLower.includes(qLower)) score += 5;
+      for (const sw of SPECIALTY_WORDS) {
+        if (nameLower.includes(sw) && !qLower.includes(sw)) {
+          score -= 3;
+        }
+      }
+      if (/2-minute/i.test(item.name)) score += 4;
       scored.push({ item, score });
     }
   }
@@ -1300,6 +1308,7 @@ var HINDI_ENGLISH_DICT = {
   cheeni: "Sugar",
   sakkar: "Sugar",
   shakar: "Sugar",
+  shakkar: "Sugar",
   gud: "Jaggery (Gud)",
   jeera: "Cumin Seeds (Jeera)",
   tel: "Cooking Oil",
@@ -1449,7 +1458,8 @@ function fallbackParse(transcript, context) {
   }
   const mathResult = parseMathCommand(transcript, context);
   if (mathResult) return mathResult;
-  if (/stock|inventory|product|item|add\s*kar|add\s*kr|jod\s*do|daal\s*do|godown/i.test(lower) && !/udhaar|bill|site|naam\s+pe/i.test(lower)) {
+  const hasExplicitAddPhrase = /\b(stock|inventory|godown)\b/i.test(lower) || /(?:add\s*kar(?:do|o)?|add\s*kr(?:do)?|jod\s*do|daal\s*do)/i.test(lower) && !/\b(udhaar|khate|bill|for|ke liye|ke naam|rupay|rupaye|rs)\b/i.test(lower);
+  if (hasExplicitAddPhrase && !/\b(udhaar|bill|site|naam\s+pe|for|ke liye)\b/i.test(lower)) {
     const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z0-9&\s]+?)(?:\s+(?:stock|inventory|add|mein|me|at|₹|rs)|$)/i);
     const priceMatch = transcript.match(/(?:price|rate|rs\.?|₹|rupaye?)\s*(\d+)|(\d+)\s*(?:rupaye?|rs|₹)\s*(?:each|per|price|rate)?/i);
     const parsedPrice = priceMatch ? Number(priceMatch[1] || priceMatch[2]) : 0;
@@ -1587,8 +1597,8 @@ function fallbackParse(transcript, context) {
   const itemsSection = normalizedTranscript.replace(
     /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
     ""
-  ).replace(/,?\s*\b(?:for|to|under|customer)\s+[A-Za-z]+(?:\s+ji)?\s*$/i, "").trim();
-  const clauses = itemsSection.split(/\s*(?:,|\band\b|\baur\b|&)\s*/i).map((c) => c.trim()).filter(Boolean);
+  ).replace(/,?\s*\b(?:for|to|under|customer)\s+[A-Za-z]+(?:\s+ji)?\s*$/i, "").replace(/\s+(?=\d+(?:\.\d+)?\s*(?:kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)\b)/gi, ", ").trim();
+  const clauses = itemsSection.split(/\s*(?:,|\band\b|\baur\b|&)\s*/i).map((c) => c.replace(/\s+(?:ki|ka|ke)\s*$/i, "").trim()).filter(Boolean);
   const LOOSE_ITEM_WORDS = /\b(jeera|aata|atta|chawal|rice|cheeni|sugar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel)\b/i;
   const items = [];
   for (const clause of clauses) {

@@ -448,6 +448,7 @@ const HINDI_ENGLISH_DICT: Record<string, string> = {
   cheeni: 'Sugar',
   sakkar: 'Sugar',
   shakar: 'Sugar',
+  shakkar: 'Sugar',
   gud: 'Jaggery (Gud)',
   jeera: 'Cumin Seeds (Jeera)',
   tel: 'Cooking Oil',
@@ -638,8 +639,12 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   const mathResult = parseMathCommand(transcript, context);
   if (mathResult) return mathResult;
 
-  // 4. Inventory Add (Interactive slot-filling when details are missing)
-  if (/stock|inventory|product|item|add\s*kar|add\s*kr|jod\s*do|daal\s*do|godown/i.test(lower) && !/udhaar|bill|site|naam\s+pe/i.test(lower)) {
+  // 4. Inventory Add (ONLY when explicit stock/inventory/add-product intent, never for normal bills)
+  const hasExplicitAddPhrase =
+    /\b(stock|inventory|godown)\b/i.test(lower) ||
+    (/(?:add\s*kar(?:do|o)?|add\s*kr(?:do)?|jod\s*do|daal\s*do)/i.test(lower) &&
+      !/\b(udhaar|khate|bill|for|ke liye|ke naam|rupay|rupaye|rs)\b/i.test(lower));
+  if (hasExplicitAddPhrase && !/\b(udhaar|bill|site|naam\s+pe|for|ke liye)\b/i.test(lower)) {
     const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z0-9&\s]+?)(?:\s+(?:stock|inventory|add|mein|me|at|₹|rs)|$)/i);
     const priceMatch = transcript.match(/(?:price|rate|rs\.?|₹|rupaye?)\s*(\d+)|(\d+)\s*(?:rupaye?|rs|₹)\s*(?:each|per|price|rate)?/i);
     const parsedPrice = priceMatch ? Number(priceMatch[1] || priceMatch[2]) : 0;
@@ -807,18 +812,19 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
 
   const isUdhaar = /udhaar|khate|credit|baaki|naam\s+pe/i.test(normLower);
 
-  // Strip trailing customer phrase before splitting into item clauses
+  // Strip trailing customer phrase & split space-separated items (e.g. "1 packet maggi 2 kilo shakkar 20 ki")
   const itemsSection = normalizedTranscript
     .replace(
       /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
       '',
     )
     .replace(/,?\s*\b(?:for|to|under|customer)\s+[A-Za-z]+(?:\s+ji)?\s*$/i, '')
+    .replace(/\s+(?=\d+(?:\.\d+)?\s*(?:kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)\b)/gi, ', ')
     .trim();
 
   const clauses = itemsSection
     .split(/\s*(?:,|\band\b|\baur\b|&)\s*/i)
-    .map((c) => c.trim())
+    .map((c) => c.replace(/\s+(?:ki|ka|ke)\s*$/i, '').trim())
     .filter(Boolean);
 
   const LOOSE_ITEM_WORDS = /\b(jeera|aata|atta|chawal|rice|cheeni|sugar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel)\b/i;

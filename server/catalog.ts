@@ -67,6 +67,9 @@ export function searchCatalog(query: string, limit = 15): CatalogProduct[] {
 
   const scored: { item: CatalogProduct; score: number }[] = [];
 
+  const SPECIALTY_WORDS = ['cuppa', 'cup', 'korean', 'bbq', 'chilly', 'chicken', 'sauce', 'imli', 'special', 'nutri', 'atta', 'pazzta', 'oats'];
+  const qLower = q.toLowerCase();
+
   for (const item of catalog) {
     const nameLower = item.name.toLowerCase();
     const brandLower = item.brand.toLowerCase();
@@ -84,7 +87,14 @@ export function searchCatalog(query: string, limit = 15): CatalogProduct[] {
     }
 
     if (score > 0) {
-      if (nameLower.includes(q)) score += 5;
+      if (nameLower.includes(qLower)) score += 5;
+      // Prefer classic/2-minute standard pack unless user explicitly asked for a specialty variant
+      for (const sw of SPECIALTY_WORDS) {
+        if (nameLower.includes(sw) && !qLower.includes(sw)) {
+          score -= 3;
+        }
+      }
+      if (/2-minute/i.test(item.name)) score += 4;
       scored.push({ item, score });
     }
   }

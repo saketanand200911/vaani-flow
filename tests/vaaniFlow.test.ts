@@ -94,6 +94,19 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
     language: 'Hinglish',
   });
   assert.ok(fuzzyMaggie.data.items?.[0].name.toLowerCase().includes('maggi'));
+  assert.equal(fuzzyMaggie.data.items?.[0].rate, 15);
+
+  const multiItemNoComma = fallbackParse('1 packet maggi 2 kilo shakkar 20 ki', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.equal(multiItemNoComma.intent, 'bill');
+  assert.equal(multiItemNoComma.data.items?.length, 2);
+  assert.equal(multiItemNoComma.data.items?.[0].rate, 15);
+  assert.equal(multiItemNoComma.data.items?.[1].name, 'Sugar');
+  assert.equal(multiItemNoComma.data.items?.[1].amount, 20);
+  assert.equal(multiItemNoComma.data.totalAmount, 35);
 
   const priceFirstBill = fallbackParse('90 rupay ka atta aue 80 rupay ka jeera rameshwar ke naam pe', {
     role: 'shopkeeper',
