@@ -179,7 +179,7 @@ export default function NearbyWholesalersPage() {
                 : 'border-[#DFD4C7] bg-white text-[#292820] hover:bg-[#F5F1EA]'
             }`}
           >
-            Wholesalers
+            Wholesalers (5 km Radius)
           </button>
           <button
             type="button"

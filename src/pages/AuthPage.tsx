@@ -21,6 +21,13 @@ declare global {
           renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
           prompt: () => void;
         };
+        oauth2?: {
+          initTokenClient: (opts: {
+            client_id: string;
+            scope: string;
+            callback: (res: { access_token?: string; error?: string }) => void;
+          }) => { requestAccessToken: (opts?: { prompt?: string }) => void };
+        };
       };
     };
   }
@@ -58,6 +65,22 @@ export default function AuthPage() {
   const t = UI_TEXT[uiLang];
   const { listening, startListening, stopListening, speakText } = useSpeechInput(voiceLang);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash && hash.includes('access_token=')) {
+      const hashParams = new URLSearchParams(hash.slice(1));
+      const accessToken = hashParams.get('access_token');
+      if (accessToken) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        setBusy(true);
+        googleLogin(accessToken, true)
+          .then((u) => navigate(u.onboarded ? '/dashboard' : '/onboarding'))
+          .catch((err) => setError((err as Error).message))
+          .finally(() => setBusy(false));
+      }
+    }
+  }, [googleLogin, navigate]);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -107,14 +130,35 @@ export default function AuthPage() {
           ? 'Google login khol raha hoon. Apni email ID chunein.'
           : 'Opening Google sign in. Select your email to continue.',
       );
-      googleBtnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       try {
-        const gBtn = googleBtnRef.current?.querySelector('[role="button"], button, div[tabindex="0"]') as HTMLElement | null;
-        gBtn?.click();
-        window.google?.accounts?.id?.prompt();
+        if (window.google?.accounts?.oauth2?.initTokenClient) {
+          const client = window.google.accounts.oauth2.initTokenClient({
+            client_id: GOOGLE_CLIENT_ID,
+            scope: 'openid email profile',
+            callback: async (tokenRes) => {
+              if (!tokenRes.access_token) return;
+              setBusy(true);
+              setError(null);
+              try {
+                const u = await googleLogin(tokenRes.access_token, true);
+                navigate(u.onboarded ? '/dashboard' : '/onboarding');
+              } catch (err) {
+                setError((err as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            },
+          });
+          client.requestAccessToken({ prompt: 'select_account' });
+          return;
+        }
       } catch {
-        // Button is already highlighted for 1-click
+        // Fallback to direct OAuth redirect below
       }
+      const redirectUri = `${window.location.origin}/auth`;
+      window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(
+        GOOGLE_CLIENT_ID,
+      )}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=openid%20email%20profile&prompt=select_account`;
       return;
     }
 

@@ -5,3 +5,5 @@ runs
 *.pt
 server/data/db.json
 .DS_Store
+.vercel
+.env*

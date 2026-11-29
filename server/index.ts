@@ -375,41 +375,70 @@ export function createApp() {
   });
 
   app.post('/api/auth/google', async (req, res) => {
-    const { credential } = req.body as { credential?: string };
-    if (!credential) {
-      res.status(400).json({ error: 'Google credential is required.' });
+    const { credential, accessToken } = req.body as { credential?: string; accessToken?: string };
+    if (!credential && !accessToken) {
+      res.status(400).json({ error: 'Google credential or accessToken is required.' });
       return;
     }
 
     try {
-      const verifyRes = await fetch(
-        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
-      );
-      if (!verifyRes.ok) {
-        res.status(401).json({ error: 'Invalid Google token.' });
+      let email: string | undefined;
+      let name: string | undefined;
+
+      if (credential) {
+        const verifyRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
+        );
+        if (!verifyRes.ok) {
+          res.status(401).json({ error: 'Invalid Google token.' });
+          return;
+        }
+
+        const payload = (await verifyRes.json()) as {
+          aud?: string;
+          email?: string;
+          name?: string;
+          sub?: string;
+        };
+
+        const allowedClientIds = new Set(
+          [
+            process.env.GOOGLE_CLIENT_ID,
+            process.env.VITE_GOOGLE_CLIENT_ID,
+            '601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com',
+            '601818746857-dh3skj3lmbnpn6hpmu6dg40r9hnpodh0.apps.googleusercontent.com',
+          ].filter((id): id is string => Boolean(id && !id.startsWith('your-google-client-id'))),
+        );
+
+        if (!payload.aud || !allowedClientIds.has(payload.aud) || !payload.email) {
+          res.status(401).json({ error: 'Google token audience mismatch.' });
+          return;
+        }
+        email = payload.email;
+        name = payload.name;
+      } else if (accessToken) {
+        const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!infoRes.ok) {
+          res.status(401).json({ error: 'Invalid Google access token.' });
+          return;
+        }
+        const info = (await infoRes.json()) as { email?: string; name?: string };
+        if (!info.email) {
+          res.status(401).json({ error: 'Google account email not found.' });
+          return;
+        }
+        email = info.email;
+        name = info.name;
+      }
+
+      if (!email) {
+        res.status(401).json({ error: 'Google email missing.' });
         return;
       }
 
-      const payload = (await verifyRes.json()) as {
-        aud?: string;
-        email?: string;
-        name?: string;
-        sub?: string;
-      };
-
-      const allowedClientIds = new Set(
-        [
-          process.env.GOOGLE_CLIENT_ID,
-          process.env.VITE_GOOGLE_CLIENT_ID,
-          '601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com',
-          '601818746857-dh3skj3lmbnpn6hpmu6dg40r9hnpodh0.apps.googleusercontent.com',
-        ].filter((id): id is string => Boolean(id && !id.startsWith('your-google-client-id'))),
-      );
-
-      if (!payload.aud || !allowedClientIds.has(payload.aud) || !payload.email) {
-        res.status(401).json({ error: 'Google token audience mismatch.' });
-        return;
-      }
+      const payload = { email, name };
 
       const db = loadDb();
       let user = db.users.find((u) => u.email?.toLowerCase() === payload.email!.toLowerCase());
@@ -1437,6 +1466,9 @@ export function createApp() {
         if (u.discoverable === false) return false;
         if (filterType === 'wholesalers') {
           if (u.role !== 'wholesaler') return false;
+          if (hasCoords && typeof u.latitude === 'number' && typeof u.longitude === 'number') {
+            if (haversineKm(lat, lng, u.latitude, u.longitude) > 5) return false;
+          }
           const wCat = (u.subCategory || '').toLowerCase();
           if (!userCat || wCat === userCat) return true;
           if (isGroceryLike && /kirana|grocery|fmcg|general|wholesale/i.test(wCat)) return true;

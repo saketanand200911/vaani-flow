@@ -24,7 +24,7 @@ interface AuthContextValue {
     staffType?: 'owner' | 'staff';
     upiId?: string;
   }) => Promise<UserProfile>;
-  googleLogin: (credential: string) => Promise<UserProfile>;
+  googleLogin: (credential: string, isAccessToken?: boolean) => Promise<UserProfile>;
   demoLogin: (role: UserRole) => Promise<UserProfile>;
   sendPhoneOtp: (phone: string) => Promise<{ otpToken: string; phone: string; delivery: string; devOtp?: string }>;
   verifyPhoneOtp: (payload: {
@@ -132,10 +132,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }
 
-  async function googleLogin(credential: string) {
+  async function googleLogin(credential: string, isAccessToken = false) {
     const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/google', {
       method: 'POST',
-      body: JSON.stringify({ credential }),
+      body: JSON.stringify(isAccessToken ? { accessToken: credential } : { credential }),
     });
     setToken(res.token);
     setUser(res.user);
