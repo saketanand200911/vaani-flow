@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  ensureDbHydrated,
   hashPassword,
   loadDb,
   sanitizeUser,
@@ -11,8 +12,16 @@ import {
   signSessionToken,
   todayISO,
   verifySessionToken,
+  type DatabaseState,
   type StoredUser,
 } from './db.ts';
+import {
+  deleteInventoryInSupabase,
+  deleteIpSessionInSupabase,
+  getIpSessionFromSupabase,
+  isSupabaseEnabled,
+} from './supabase.ts';
+import { sendWelcomeEmail } from './mailer.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getOllamaStatus, parseVoiceCommand } from './ollamaAgent.ts';
@@ -28,9 +37,47 @@ const execFileAsync = promisify(execFile);
 import type { ModuleId, SupportedLanguage, UserRole, VoiceParseResult } from '../shared/types.ts';
 import { TRADE_PRESETS } from '../shared/tradeConfig.ts';
 
+export function getClientIp(req: express.Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = Array.isArray(fwd)
+    ? fwd[0]
+    : typeof fwd === 'string'
+      ? fwd.split(',')[0]
+      : (req.headers['x-real-ip'] as string) || req.ip || req.socket.remoteAddress || 'unknown';
+  return raw.trim().replace(/^::ffff:/, '') || 'unknown';
+}
+
+function getAppUrl(req: express.Request): string {
+  if (process.env.APP_URL) return process.env.APP_URL;
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && origin.startsWith('http')) return origin;
+  const host = req.headers.host;
+  if (typeof host === 'string' && host) {
+    const proto = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+    return `${proto}://${host}`;
+  }
+  return 'https://vaani-flow-theta.vercel.app';
+}
+
+function recordIpSession(req: express.Request, db: DatabaseState, user: StoredUser, token: string): void {
+  const ipAddress = getClientIp(req);
+  if (!ipAddress || ipAddress === 'unknown') return;
+  db.ipSessions[ipAddress] = {
+    ipAddress,
+    userId: user.id,
+    token,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function createApp() {
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '10mb' }));
+  app.use('/api', async (_req, _res, next) => {
+    await ensureDbHydrated();
+    next();
+  });
 
   function getAuthUser(req: express.Request): StoredUser | null {
     const header = req.headers.authorization || '';
@@ -78,7 +125,7 @@ export function createApp() {
   // Health & Ollama status
   app.get('/api/health', async (_req, res) => {
     const ollama = await getOllamaStatus();
-    res.json({ ok: true, ollama });
+    res.json({ ok: true, ollama, supabase: isSupabaseEnabled() });
   });
 
   app.get('/api/ollama/status', async (_req, res) => {
@@ -129,7 +176,17 @@ export function createApp() {
     db.users.push(newUser);
     const token = signSessionToken(newUser);
     db.sessions[token] = newUser.id;
+    recordIpSession(req, db, newUser, token);
     saveDb();
+
+    if (newUser.email) {
+      void sendWelcomeEmail({
+        to: newUser.email,
+        name: newUser.name,
+        businessName: newUser.businessName,
+        appUrl: getAppUrl(req),
+      });
+    }
 
     res.status(201).json({ token, user: sanitizeUser(newUser) });
   });
@@ -155,6 +212,7 @@ export function createApp() {
 
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
   });
@@ -207,6 +265,7 @@ export function createApp() {
 
       const db = loadDb();
       let user = db.users.find((u) => u.email?.toLowerCase() === payload.email!.toLowerCase());
+      const isNewUser = !user;
 
       if (!user) {
         user = {
@@ -228,7 +287,18 @@ export function createApp() {
 
       const token = signSessionToken(user);
       db.sessions[token] = user.id;
+      recordIpSession(req, db, user, token);
       saveDb();
+
+      if (isNewUser && user.email) {
+        void sendWelcomeEmail({
+          to: user.email,
+          name: user.name,
+          businessName: user.businessName,
+          appUrl: getAppUrl(req),
+        });
+      }
+
       res.json({ token, user: sanitizeUser(user) });
     } catch {
       res.status(500).json({ error: 'Failed to verify Google login.' });
@@ -243,8 +313,59 @@ export function createApp() {
     const user = db.users.find((u) => u.id === targetId) ?? db.users[0];
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
+  });
+
+  // Auth: Auto-login by client IP address
+  app.get('/api/auth/auto-login', async (req, res) => {
+    const ip = getClientIp(req);
+    if (!ip || ip === 'unknown') {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const db = loadDb();
+    let ipSession = db.ipSessions[ip];
+    if (!ipSession) {
+      const remote = await getIpSessionFromSupabase(ip);
+      if (remote) {
+        ipSession = remote;
+        db.ipSessions[ip] = remote;
+      }
+    }
+    if (!ipSession) {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const user = db.users.find((u) => u.id === ipSession.userId);
+    if (!user) {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const freshToken = signSessionToken(user);
+    db.sessions[freshToken] = user.id;
+    recordIpSession(req, db, user, freshToken);
+    saveDb();
+    res.json({ authenticated: true, token: freshToken, user: sanitizeUser(user) });
+  });
+
+  // Auth: Logout (clears IP-based persistent session as well)
+  app.post('/api/auth/logout', (req, res) => {
+    const ip = getClientIp(req);
+    const db = loadDb();
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (token) delete db.sessions[token];
+    if (ip && db.ipSessions[ip]) {
+      delete db.ipSessions[ip];
+      void deleteIpSessionInSupabase(ip);
+    }
+    saveDb();
+    res.json({ ok: true });
   });
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
@@ -271,10 +392,11 @@ export function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     user.onboarded = true;
-    saveDb();
     const db = loadDb();
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
+    saveDb();
 
     res.json({ token, user: sanitizeUser(user) });
   });
@@ -290,10 +412,11 @@ export function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
-    saveDb();
     const db = loadDb();
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
+    saveDb();
 
     res.json({ token, user: sanitizeUser(user) });
   });
@@ -602,6 +725,7 @@ export function createApp() {
     if (idx === -1) return res.status(404).json({ error: 'Item not found' });
     db.inventory.splice(idx, 1);
     saveDb();
+    void deleteInventoryInSupabase(String(id));
     res.json({ success: true });
   });
 

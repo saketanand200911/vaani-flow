@@ -10,13 +10,23 @@ import type {
   UserProfile,
 } from '../shared/types.ts';
 
+import { hydrateDbFromSupabase, syncStateToSupabase } from './supabase.ts';
+
 export interface StoredUser extends UserProfile {
   passwordHash: string;
+}
+
+export interface IpSessionRecord {
+  ipAddress: string;
+  userId: string;
+  token: string;
+  updatedAt: string;
 }
 
 export interface DatabaseState {
   users: StoredUser[];
   sessions: Record<string, string>; // token -> userId
+  ipSessions: Record<string, IpSessionRecord>; // ipAddress -> session
   inventory: InventoryItem[];
   khata: KhataEntry[];
   siteMaterials: SiteMaterial[];
@@ -104,6 +114,7 @@ function createSeedState(): DatabaseState {
       },
     ],
     sessions: {},
+    ipSessions: {},
     inventory: [
       {
         id: 'inv-1',
@@ -256,6 +267,7 @@ function createSeedState(): DatabaseState {
 }
 
 let memoryState: DatabaseState | null = null;
+let supabaseHydrationPromise: Promise<void> | null = null;
 const USE_MEMORY_ONLY =
   process.env.VAANI_IN_MEMORY_DB === '1' || process.env.VERCEL === '1';
 
@@ -264,7 +276,9 @@ export function loadDb(): DatabaseState {
   if (!USE_MEMORY_ONLY && fs.existsSync(DB_FILE)) {
     try {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
-      memoryState = JSON.parse(raw) as DatabaseState;
+      const parsed = JSON.parse(raw) as DatabaseState;
+      if (!parsed.ipSessions) parsed.ipSessions = {};
+      memoryState = parsed;
       return memoryState;
     } catch {
       // recreate if corrupted
@@ -275,14 +289,27 @@ export function loadDb(): DatabaseState {
   return memoryState;
 }
 
+export async function ensureDbHydrated(): Promise<DatabaseState> {
+  const db = loadDb();
+  if (!supabaseHydrationPromise) {
+    supabaseHydrationPromise = hydrateDbFromSupabase(db);
+  }
+  await supabaseHydrationPromise;
+  return db;
+}
+
 export function saveDb(): void {
-  if (USE_MEMORY_ONLY || !memoryState) return;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), 'utf-8');
+  if (!memoryState) return;
+  if (!USE_MEMORY_ONLY) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), 'utf-8');
+  }
+  void syncStateToSupabase(memoryState);
 }
 
 export function resetDbForTests(): void {
   memoryState = createSeedState();
+  supabaseHydrationPromise = null;
 }
 
 export function sanitizeUser(user: StoredUser): UserProfile {

@@ -226,10 +226,29 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(gCfg.status, 200);
     const demoRes = await fetch(`${baseUrl}/api/auth/demo`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.42' },
       body: JSON.stringify({ role: 'field_worker' }),
     });
     assert.equal(demoRes.status, 200);
+
+    // 7. IP-based persistent auto-login & logout
+    const autoRes = await fetch(`${baseUrl}/api/auth/auto-login`, {
+      headers: { 'x-forwarded-for': '203.0.113.42' },
+    });
+    const autoData = (await autoRes.json()) as { authenticated: boolean; token?: string; user?: { role: string } };
+    assert.equal(autoData.authenticated, true);
+    assert.ok(autoData.token);
+    assert.equal(autoData.user?.role, 'field_worker');
+
+    await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.42', Authorization: `Bearer ${autoData.token}` },
+    });
+    const afterLogoutRes = await fetch(`${baseUrl}/api/auth/auto-login`, {
+      headers: { 'x-forwarded-for': '203.0.113.42' },
+    });
+    const afterLogout = (await afterLogoutRes.json()) as { authenticated: boolean };
+    assert.equal(afterLogout.authenticated, false);
   } finally {
     server.close();
   }

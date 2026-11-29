@@ -48,9 +48,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     }
 
+    const tryIpAutoLogin = () =>
+      apiFetch<{ authenticated: boolean; token?: string; user?: UserProfile }>('/api/auth/auto-login')
+        .then((res) => {
+          if (res.authenticated && res.token && res.user) {
+            setToken(res.token);
+            setUser(res.user);
+            setVoiceLang(res.user.language || 'Hinglish');
+          }
+        })
+        .catch(() => {});
+
     const token = getToken();
     if (!token) {
-      setLoading(false);
+      tryIpAutoLogin().finally(() => setLoading(false));
       return;
     }
     apiFetch<{ user: UserProfile }>('/api/auth/me')
@@ -58,7 +69,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(res.user);
         setVoiceLang(res.user.language || 'Hinglish');
       })
-      .catch(() => setToken(null))
+      .catch(async () => {
+        setToken(null);
+        await tryIpAutoLogin();
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -125,6 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   function logout() {
+    void apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setToken(null);
     setUser(null);
   }

@@ -9,6 +9,316 @@ import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+
+// server/supabase.ts
+import { createClient } from "@supabase/supabase-js";
+var cachedClient = null;
+function isSupabaseEnabled() {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+  return Boolean(url && key && !url.includes("your-project"));
+}
+function getSupabaseClient() {
+  if (!isSupabaseEnabled()) return null;
+  if (!cachedClient) {
+    const url = process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+    cachedClient = createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+  }
+  return cachedClient;
+}
+function mapUserToRow(u) {
+  return {
+    id: u.id,
+    name: u.name,
+    phone: u.phone ?? null,
+    email: u.email ?? null,
+    password_hash: u.passwordHash,
+    business_name: u.businessName,
+    role: u.role,
+    staff_type: u.staffType,
+    sub_category: u.subCategory,
+    modules: u.modules,
+    language: u.language,
+    onboarded: u.onboarded,
+    created_at: u.createdAt
+  };
+}
+function mapRowToUser(row) {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    phone: row.phone ? String(row.phone) : void 0,
+    email: row.email ? String(row.email) : void 0,
+    passwordHash: String(row.password_hash),
+    businessName: String(row.business_name),
+    role: row.role,
+    staffType: row.staff_type,
+    subCategory: String(row.sub_category),
+    modules: row.modules || [],
+    language: row.language,
+    onboarded: Boolean(row.onboarded),
+    createdAt: String(row.created_at)
+  };
+}
+async function hydrateDbFromSupabase(db) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    const [usersRes, invRes, khataRes, sitesRes, invcRes, sopsRes, ipRes] = await Promise.all([
+      client.from("vf_users").select("*"),
+      client.from("vf_inventory").select("*"),
+      client.from("vf_khata").select("*"),
+      client.from("vf_site_materials").select("*"),
+      client.from("vf_invoices").select("*"),
+      client.from("vf_sops").select("*"),
+      client.from("vf_ip_sessions").select("*")
+    ]);
+    if (usersRes.error) {
+      console.warn("[supabase] hydrate skipped:", usersRes.error.message);
+      return;
+    }
+    if (usersRes.data && usersRes.data.length > 0) {
+      const existingById = new Map(db.users.map((u) => [u.id, u]));
+      for (const row of usersRes.data) {
+        existingById.set(String(row.id), mapRowToUser(row));
+      }
+      db.users = Array.from(existingById.values());
+    }
+    if (invRes.data && invRes.data.length > 0) {
+      const map = new Map(db.inventory.map((i) => [i.id, i]));
+      for (const r of invRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          name: String(r.name),
+          stock: Number(r.stock),
+          unit: String(r.unit),
+          costPrice: Number(r.cost_price),
+          sellPrice: Number(r.sell_price),
+          lowStockThreshold: Number(r.low_stock_threshold),
+          updatedAt: String(r.updated_at)
+        });
+      }
+      db.inventory = Array.from(map.values());
+    }
+    if (khataRes.data && khataRes.data.length > 0) {
+      const map = new Map(db.khata.map((k) => [k.id, k]));
+      for (const r of khataRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          type: r.type,
+          customerName: String(r.customer_name),
+          description: String(r.description),
+          items: r.items || [],
+          totalAmount: Number(r.total_amount),
+          paidAmount: r.paid_amount != null ? Number(r.paid_amount) : void 0,
+          gstTotal: r.gst_total != null ? Number(r.gst_total) : void 0,
+          profitAmount: Number(r.profit_amount),
+          date: String(r.date),
+          createdAt: String(r.created_at)
+        });
+      }
+      db.khata = Array.from(map.values());
+    }
+    if (sitesRes.data && sitesRes.data.length > 0) {
+      const map = new Map(db.siteMaterials.map((s) => [s.id, s]));
+      for (const r of sitesRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          siteName: String(r.site_name),
+          itemName: String(r.item_name),
+          qty: Number(r.qty),
+          unit: String(r.unit),
+          status: r.status,
+          dueDate: String(r.due_date),
+          createdAt: String(r.created_at)
+        });
+      }
+      db.siteMaterials = Array.from(map.values());
+    }
+    if (invcRes.data && invcRes.data.length > 0) {
+      const map = new Map(db.invoices.map((iv) => [iv.id, iv]));
+      for (const r of invcRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          invoiceNumber: String(r.invoice_number),
+          customerName: String(r.customer_name),
+          siteName: String(r.site_name),
+          summary: String(r.summary),
+          items: r.items || [],
+          laborCharge: Number(r.labor_charge),
+          totalAmount: Number(r.total_amount),
+          originalTranscript: String(r.original_transcript),
+          date: String(r.date),
+          createdAt: String(r.created_at)
+        });
+      }
+      db.invoices = Array.from(map.values());
+    }
+    if (sopsRes.data && sopsRes.data.length > 0) {
+      const map = new Map(db.sops.map((s) => [s.id, s]));
+      for (const r of sopsRes.data) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          userId: String(r.user_id),
+          title: String(r.title),
+          category: String(r.category),
+          content: String(r.content),
+          updatedAt: String(r.updated_at)
+        });
+      }
+      db.sops = Array.from(map.values());
+    }
+    if (ipRes.data) {
+      for (const r of ipRes.data) {
+        db.ipSessions[String(r.ip_address)] = {
+          ipAddress: String(r.ip_address),
+          userId: String(r.user_id),
+          token: String(r.token),
+          updatedAt: String(r.updated_at)
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("[supabase] hydrate error:", err.message);
+  }
+}
+async function syncStateToSupabase(db) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    if (db.users.length > 0) {
+      await client.from("vf_users").upsert(db.users.map(mapUserToRow), { onConflict: "id" });
+    }
+    if (db.inventory.length > 0) {
+      await client.from("vf_inventory").upsert(
+        db.inventory.map((i) => ({
+          id: i.id,
+          user_id: i.userId,
+          name: i.name,
+          stock: i.stock,
+          unit: i.unit,
+          cost_price: i.costPrice,
+          sell_price: i.sellPrice,
+          low_stock_threshold: i.lowStockThreshold,
+          updated_at: i.updatedAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.khata.length > 0) {
+      await client.from("vf_khata").upsert(
+        db.khata.map((k) => ({
+          id: k.id,
+          user_id: k.userId,
+          type: k.type,
+          customer_name: k.customerName,
+          description: k.description,
+          items: k.items,
+          total_amount: k.totalAmount,
+          paid_amount: k.paidAmount ?? null,
+          gst_total: k.gstTotal ?? null,
+          profit_amount: k.profitAmount,
+          date: k.date,
+          created_at: k.createdAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.siteMaterials.length > 0) {
+      await client.from("vf_site_materials").upsert(
+        db.siteMaterials.map((s) => ({
+          id: s.id,
+          user_id: s.userId,
+          site_name: s.siteName,
+          item_name: s.itemName,
+          qty: s.qty,
+          unit: s.unit,
+          status: s.status,
+          due_date: s.dueDate,
+          created_at: s.createdAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.invoices.length > 0) {
+      await client.from("vf_invoices").upsert(
+        db.invoices.map((iv) => ({
+          id: iv.id,
+          user_id: iv.userId,
+          invoice_number: iv.invoiceNumber,
+          customer_name: iv.customerName,
+          site_name: iv.siteName,
+          summary: iv.summary,
+          items: iv.items,
+          labor_charge: iv.laborCharge,
+          total_amount: iv.totalAmount,
+          original_transcript: iv.originalTranscript,
+          date: iv.date,
+          created_at: iv.createdAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    if (db.sops.length > 0) {
+      await client.from("vf_sops").upsert(
+        db.sops.map((s) => ({
+          id: s.id,
+          user_id: s.userId,
+          title: s.title,
+          category: s.category,
+          content: s.content,
+          updated_at: s.updatedAt
+        })),
+        { onConflict: "id" }
+      );
+    }
+    const ipEntries = Object.values(db.ipSessions);
+    if (ipEntries.length > 0) {
+      await client.from("vf_ip_sessions").upsert(
+        ipEntries.map((s) => ({
+          ip_address: s.ipAddress,
+          user_id: s.userId,
+          token: s.token,
+          updated_at: s.updatedAt
+        })),
+        { onConflict: "ip_address" }
+      );
+    }
+  } catch (err) {
+    console.warn("[supabase] sync error:", err.message);
+  }
+}
+async function deleteInventoryInSupabase(id) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  await client.from("vf_inventory").delete().eq("id", id);
+}
+async function deleteIpSessionInSupabase(ipAddress) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  await client.from("vf_ip_sessions").delete().eq("ip_address", ipAddress);
+}
+async function getIpSessionFromSupabase(ipAddress) {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client.from("vf_ip_sessions").select("*").eq("ip_address", ipAddress).maybeSingle();
+  if (error || !data) return null;
+  return {
+    ipAddress: String(data.ip_address),
+    userId: String(data.user_id),
+    token: String(data.token),
+    updatedAt: String(data.updated_at)
+  };
+}
+
+// server/db.ts
 var DATA_DIR = path.resolve(process.cwd(), "server", "data");
 var DB_FILE = path.join(DATA_DIR, "db.json");
 function hashPassword(password) {
@@ -76,6 +386,7 @@ function createSeedState() {
       }
     ],
     sessions: {},
+    ipSessions: {},
     inventory: [
       {
         id: "inv-1",
@@ -227,13 +538,16 @@ function createSeedState() {
   };
 }
 var memoryState = null;
+var supabaseHydrationPromise = null;
 var USE_MEMORY_ONLY = process.env.VAANI_IN_MEMORY_DB === "1" || process.env.VERCEL === "1";
 function loadDb() {
   if (memoryState) return memoryState;
   if (!USE_MEMORY_ONLY && fs.existsSync(DB_FILE)) {
     try {
       const raw = fs.readFileSync(DB_FILE, "utf-8");
-      memoryState = JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (!parsed.ipSessions) parsed.ipSessions = {};
+      memoryState = parsed;
       return memoryState;
     } catch {
     }
@@ -242,14 +556,115 @@ function loadDb() {
   saveDb();
   return memoryState;
 }
+async function ensureDbHydrated() {
+  const db = loadDb();
+  if (!supabaseHydrationPromise) {
+    supabaseHydrationPromise = hydrateDbFromSupabase(db);
+  }
+  await supabaseHydrationPromise;
+  return db;
+}
 function saveDb() {
-  if (USE_MEMORY_ONLY || !memoryState) return;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), "utf-8");
+  if (!memoryState) return;
+  if (!USE_MEMORY_ONLY) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), "utf-8");
+  }
+  void syncStateToSupabase(memoryState);
 }
 function sanitizeUser(user) {
   const { passwordHash: _, ...rest } = user;
   return rest;
+}
+
+// server/mailer.ts
+import nodemailer from "nodemailer";
+function buildWelcomeHtml({ name, businessName, appUrl }) {
+  const baseUrl = appUrl.replace(/\/+$/, "");
+  const customizeUrl = `${baseUrl}/onboarding`;
+  const subject = `Welcome to VaaniFlow, ${name}! Customize your workspace`;
+  const html = `
+  <div style="font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px 24px; background: #ffffff; color: #202820; border: 1px solid #E5E8E2; border-radius: 16px;">
+    <div style="margin-bottom: 18px;">
+      <span style="display: inline-block; background: #294B38; color: #ffffff; font-weight: 800; font-size: 14px; padding: 6px 12px; border-radius: 10px;">VaaniFlow</span>
+    </div>
+    <h1 style="font-size: 22px; font-weight: 800; margin: 0 0 10px; color: #202820;">
+      Namaste ${name}, welcome to VaaniFlow!
+    </h1>
+    <p style="font-size: 14px; line-height: 1.6; color: #555E55; margin: 0 0 16px;">
+      Your voice-first workspace for <strong>${businessName}</strong> is ready. You can manage billing, Khatabook udhaar, inventory, and GST PDF invoices completely hands-free in Hinglish &amp; 9 Indian languages.
+    </p>
+    <div style="margin: 24px 0;">
+      <a href="${customizeUrl}" style="display: inline-block; background: #294B38; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 22px; border-radius: 12px;">
+        Open Website &amp; Customize Workspace &rarr;
+      </a>
+    </div>
+    <p style="font-size: 12px; color: #777F77; line-height: 1.5; margin: 0 0 8px;">
+      Or copy this link into your browser:<br />
+      <a href="${customizeUrl}" style="color: #294B38;">${customizeUrl}</a>
+    </p>
+    <hr style="border: none; border-top: 1px solid #E5E8E2; margin: 20px 0;" />
+    <p style="font-size: 11px; color: #8A928A; margin: 0;">
+      VaaniFlow \u2014 Voice-First Business OS \u2022 <a href="${baseUrl}" style="color: #294B38;">${baseUrl}</a>
+    </p>
+  </div>`;
+  const text = `Namaste ${name}, welcome to VaaniFlow!
+
+Your workspace for ${businessName} is ready.
+
+Open VaaniFlow & customize your workspace:
+${customizeUrl}
+
+Visit website: ${baseUrl}
+`;
+  return { subject, html, text };
+}
+async function sendWelcomeEmail(payload) {
+  if (!payload.to) return { sent: false, error: "Recipient email missing" };
+  const { subject, html, text } = buildWelcomeHtml(payload);
+  const from = process.env.EMAIL_FROM || process.env.SMTP_USER || "VaaniFlow <onboarding@vaaniflow.in>";
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ from, to: [payload.to], subject, html, text })
+      });
+      if (!res.ok) {
+        const errBody = await res.text();
+        console.warn("[mailer] Resend failed:", errBody);
+        return { sent: false, provider: "resend", error: errBody };
+      }
+      return { sent: true, provider: "resend" };
+    } catch (err) {
+      return { sent: false, provider: "resend", error: err.message };
+    }
+  }
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: Number(process.env.SMTP_PORT) === 465,
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS
+        }
+      });
+      await transporter.sendMail({ from, to: payload.to, subject, html, text });
+      return { sent: true, provider: "smtp" };
+    } catch (err) {
+      console.warn("[mailer] SMTP failed:", err.message);
+      return { sent: false, provider: "smtp", error: err.message };
+    }
+  }
+  console.info(
+    `[mailer] Welcome email skipped (no RESEND_API_KEY or SMTP_* configured). Would send to ${payload.to} -> ${payload.appUrl.replace(/\/+$/, "")}/onboarding`
+  );
+  return { sent: false, error: "Email provider not configured" };
 }
 
 // server/index.ts
@@ -724,9 +1139,40 @@ try {
 } catch {
 }
 var execFileAsync = promisify(execFile);
+function getClientIp(req) {
+  const fwd = req.headers["x-forwarded-for"];
+  const raw = Array.isArray(fwd) ? fwd[0] : typeof fwd === "string" ? fwd.split(",")[0] : req.headers["x-real-ip"] || req.ip || req.socket.remoteAddress || "unknown";
+  return raw.trim().replace(/^::ffff:/, "") || "unknown";
+}
+function getAppUrl(req) {
+  if (process.env.APP_URL) return process.env.APP_URL;
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && origin.startsWith("http")) return origin;
+  const host = req.headers.host;
+  if (typeof host === "string" && host) {
+    const proto = host.includes("localhost") || host.includes("127.0.0.1") ? "http" : "https";
+    return `${proto}://${host}`;
+  }
+  return "https://vaani-flow-theta.vercel.app";
+}
+function recordIpSession(req, db, user, token) {
+  const ipAddress = getClientIp(req);
+  if (!ipAddress || ipAddress === "unknown") return;
+  db.ipSessions[ipAddress] = {
+    ipAddress,
+    userId: user.id,
+    token,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
 function createApp() {
   const app2 = express();
+  app2.set("trust proxy", true);
   app2.use(express.json({ limit: "10mb" }));
+  app2.use("/api", async (_req, _res, next) => {
+    await ensureDbHydrated();
+    next();
+  });
   function getAuthUser(req) {
     const header = req.headers.authorization || "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
@@ -761,7 +1207,7 @@ function createApp() {
   }
   app2.get("/api/health", async (_req, res) => {
     const ollama = await getOllamaStatus();
-    res.json({ ok: true, ollama });
+    res.json({ ok: true, ollama, supabase: isSupabaseEnabled() });
   });
   app2.get("/api/ollama/status", async (_req, res) => {
     const ollama = await getOllamaStatus();
@@ -799,7 +1245,16 @@ function createApp() {
     db.users.push(newUser);
     const token = signSessionToken(newUser);
     db.sessions[token] = newUser.id;
+    recordIpSession(req, db, newUser, token);
     saveDb();
+    if (newUser.email) {
+      void sendWelcomeEmail({
+        to: newUser.email,
+        name: newUser.name,
+        businessName: newUser.businessName,
+        appUrl: getAppUrl(req)
+      });
+    }
     res.status(201).json({ token, user: sanitizeUser(newUser) });
   });
   app2.post("/api/auth/login", (req, res) => {
@@ -819,6 +1274,7 @@ function createApp() {
     }
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
   });
@@ -856,6 +1312,7 @@ function createApp() {
       }
       const db = loadDb();
       let user = db.users.find((u) => u.email?.toLowerCase() === payload.email.toLowerCase());
+      const isNewUser = !user;
       if (!user) {
         user = {
           id: `usr-${crypto2.randomUUID().slice(0, 8)}`,
@@ -875,7 +1332,16 @@ function createApp() {
       }
       const token = signSessionToken(user);
       db.sessions[token] = user.id;
+      recordIpSession(req, db, user, token);
       saveDb();
+      if (isNewUser && user.email) {
+        void sendWelcomeEmail({
+          to: user.email,
+          name: user.name,
+          businessName: user.businessName,
+          appUrl: getAppUrl(req)
+        });
+      }
       res.json({ token, user: sanitizeUser(user) });
     } catch {
       res.status(500).json({ error: "Failed to verify Google login." });
@@ -888,8 +1354,52 @@ function createApp() {
     const user = db.users.find((u) => u.id === targetId) ?? db.users[0];
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
+  });
+  app2.get("/api/auth/auto-login", async (req, res) => {
+    const ip = getClientIp(req);
+    if (!ip || ip === "unknown") {
+      res.json({ authenticated: false });
+      return;
+    }
+    const db = loadDb();
+    let ipSession = db.ipSessions[ip];
+    if (!ipSession) {
+      const remote = await getIpSessionFromSupabase(ip);
+      if (remote) {
+        ipSession = remote;
+        db.ipSessions[ip] = remote;
+      }
+    }
+    if (!ipSession) {
+      res.json({ authenticated: false });
+      return;
+    }
+    const user = db.users.find((u) => u.id === ipSession.userId);
+    if (!user) {
+      res.json({ authenticated: false });
+      return;
+    }
+    const freshToken = signSessionToken(user);
+    db.sessions[freshToken] = user.id;
+    recordIpSession(req, db, user, freshToken);
+    saveDb();
+    res.json({ authenticated: true, token: freshToken, user: sanitizeUser(user) });
+  });
+  app2.post("/api/auth/logout", (req, res) => {
+    const ip = getClientIp(req);
+    const db = loadDb();
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (token) delete db.sessions[token];
+    if (ip && db.ipSessions[ip]) {
+      delete db.ipSessions[ip];
+      void deleteIpSessionInSupabase(ip);
+    }
+    saveDb();
+    res.json({ ok: true });
   });
   app2.get("/api/auth/me", requireAuth, (req, res) => {
     const user = req.user;
@@ -905,10 +1415,11 @@ function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     user.onboarded = true;
-    saveDb();
     const db = loadDb();
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
+    saveDb();
     res.json({ token, user: sanitizeUser(user) });
   });
   app2.put("/api/settings", requireAuth, (req, res) => {
@@ -921,10 +1432,11 @@ function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
-    saveDb();
     const db = loadDb();
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
+    saveDb();
     res.json({ token, user: sanitizeUser(user) });
   });
   app2.post("/api/voice/parse", requireAuth, async (req, res) => {
@@ -1191,6 +1703,7 @@ function createApp() {
     if (idx === -1) return res.status(404).json({ error: "Item not found" });
     db.inventory.splice(idx, 1);
     saveDb();
+    void deleteInventoryInSupabase(String(id));
     res.json({ success: true });
   });
   app2.get("/api/khata", requireAuth, (req, res) => {
