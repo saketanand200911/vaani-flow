@@ -25,7 +25,7 @@ export default function LearningPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <h1 className="vf-page-title font-extrabold text-[#202820]">{t.learning}</h1>
+        <h1 className="vf-page-title font-extrabold text-[#292820]">{t.learning}</h1>
         <StaffLearningPanel language={voiceLang} sops={sops} onRefresh={loadSops} />
       </div>
     </AppShell>

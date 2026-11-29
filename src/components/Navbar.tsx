@@ -39,12 +39,12 @@ export default function Navbar({
         ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E3EBE3] bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-[#514033] bg-[#382820]/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <Link to="/dashboard" className="flex items-center gap-2.5">
             <VaaniLogo size={32} />
-            <span className="text-lg font-extrabold tracking-tight text-[#202820]">VaaniFlow</span>
+            <span className="text-lg font-extrabold tracking-tight text-[#F5F1EA]">VaaniFlow</span>
           </Link>
 
           <nav className="ml-4 hidden items-center gap-1 lg:flex">
@@ -56,8 +56,8 @@ export default function Navbar({
                   to={item.to}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'bg-[#294B38] text-white'
-                      : 'text-[#777F77] hover:bg-[#F4F7F2] hover:text-[#202820]'
+                      ? 'bg-[#294B38] text-[#F5F1EA]'
+                      : 'text-[#EAE0D4]/80 hover:bg-[#514033] hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -74,8 +74,8 @@ export default function Navbar({
               title={ollamaOnline ? `Ollama (${ollamaModel})` : 'Fallback Engine'}
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                 ollamaOnline
-                  ? 'bg-[#DCE9DD]/80 text-[#294B38]'
-                  : 'bg-[#F4F7F2] text-[#777F77]'
+                  ? 'bg-[#294B38] text-[#DCE9DD]'
+                  : 'bg-[#514033] text-[#EAE0D4]'
               }`}
             >
               <Cpu className="h-3.5 w-3.5 text-[#668875]" />
@@ -88,7 +88,7 @@ export default function Navbar({
               logout();
               navigate('/');
             }}
-            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#777F77] transition hover:bg-[#F4F7F2] hover:text-[#202820]"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#EAE0D4]/85 transition hover:bg-[#514033] hover:text-white"
           >
             <LogOut className="h-3.5 w-3.5" />
             {t.logout}
@@ -99,14 +99,14 @@ export default function Navbar({
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-label="Toggle menu"
-          className="inline-flex items-center justify-center rounded-xl border border-[#DCE9DD] p-2 text-[#202820] hover:bg-[#F4F7F2] lg:hidden"
+          className="inline-flex items-center justify-center rounded-xl border border-[#514033] bg-[#514033]/50 p-2 text-[#F5F1EA] hover:bg-[#514033] lg:hidden"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-[#E3EBE3] bg-white px-4 py-4 lg:hidden">
+        <div className="border-t border-[#514033] bg-[#382820] px-4 py-4 lg:hidden">
           <div className="mb-4">
             <MicControlsBar />
           </div>
@@ -119,7 +119,7 @@ export default function Navbar({
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
                   className={`rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                    active ? 'bg-[#294B38] text-white' : 'text-[#202820] hover:bg-[#F4F7F2]'
+                    active ? 'bg-[#294B38] text-[#F5F1EA]' : 'text-[#EAE0D4] hover:bg-[#514033]'
                   }`}
                 >
                   {item.label}

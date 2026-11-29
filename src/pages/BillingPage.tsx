@@ -199,19 +199,19 @@ export default function BillingPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <h1 className="vf-page-title font-extrabold text-[#202820]">{t.billing}</h1>
+        <h1 className="vf-page-title font-extrabold text-[#292820]">{t.billing}</h1>
 
         <VoiceCommandBar role={user.role} language={voiceLang} showOrb onExecuted={() => loadBills()} />
 
         <div className="vf-card p-4 sm:p-5">
-          <h2 className="mb-3 text-base font-bold text-[#202820]">
+          <h2 className="mb-3 text-base font-bold text-[#292820]">
             Quick Bill Builder (Auto-Suggest + Loose Manual Price)
           </h2>
 
           <form onSubmit={addDraftItem} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-6 lg:grid-cols-12">
               <div className="relative sm:col-span-6 lg:col-span-5">
-                <label className="mb-1 block text-xs font-semibold text-[#777F77]">
+                <label className="mb-1 block text-xs font-semibold text-[#77736B]">
                   Item Name (Speak or Type for Auto-Suggest)
                 </label>
                 <VoiceInput
@@ -222,17 +222,17 @@ export default function BillingPage() {
                   placeholder="e.g., Hide & Seek, Good Day, Jeera..."
                 />
                 {suggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-xl border border-[#DCE9DD] bg-white shadow-lg">
+                  <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-xl border border-[#B7A394] bg-white shadow-lg">
                     {suggestions.map((s, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => selectSuggestion(s)}
-                        className="flex w-full items-center justify-between border-b border-[#EDF2ED] px-3 py-2 text-left text-xs hover:bg-[#F4F7F2]"
+                        className="flex w-full items-center justify-between border-b border-[#DFD4C7] px-3 py-2 text-left text-xs hover:bg-[#F5F1EA]"
                       >
                         <div>
-                          <div className="font-bold text-[#202820]">{s.name}</div>
-                          <div className="text-[11px] text-[#777F77]">
+                          <div className="font-bold text-[#292820]">{s.name}</div>
+                          <div className="text-[11px] text-[#77736B]">
                             {s.brand} • {s.category}
                           </div>
                         </div>
@@ -246,22 +246,22 @@ export default function BillingPage() {
               </div>
 
               <div className="sm:col-span-2 lg:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-[#777F77]">Qty</label>
+                <label className="mb-1 block text-xs font-semibold text-[#77736B]">Qty</label>
                 <input
                   type="number"
                   step="any"
                   value={qty}
                   onChange={(e) => setQty(e.target.value)}
-                  className="min-h-[42px] w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2.5 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-[#B7A394] bg-white px-3 py-2.5 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
                 />
               </div>
 
               <div className="sm:col-span-2 lg:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-[#777F77]">Unit</label>
+                <label className="mb-1 block text-xs font-semibold text-[#77736B]">Unit</label>
                 <select
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
-                  className="min-h-[42px] w-full rounded-xl border border-[#DCE9DD] bg-white px-2.5 py-2.5 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-[#B7A394] bg-white px-2.5 py-2.5 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
                 >
                   <option value="pcs">pcs</option>
                   <option value="kg">kg</option>
@@ -271,7 +271,7 @@ export default function BillingPage() {
               </div>
 
               <div className="sm:col-span-2 lg:col-span-3">
-                <label className="mb-1 block text-xs font-semibold text-[#777F77]">
+                <label className="mb-1 block text-xs font-semibold text-[#77736B]">
                   {isLooseItem ? 'Manual Price (₹)' : 'Price (₹)'}
                 </label>
                 <div className="flex gap-2">
@@ -282,7 +282,7 @@ export default function BillingPage() {
                     value={manualPrice}
                     onChange={(e) => setManualPrice(e.target.value)}
                     placeholder={isLooseItem ? 'Enter ₹' : '₹'}
-                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#DCE9DD] bg-white px-3 py-2.5 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#B7A394] bg-white px-3 py-2.5 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -295,7 +295,7 @@ export default function BillingPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#777F77]">
+              <label className="mb-1 block text-xs font-semibold text-[#77736B]">
                 Or Pick from Basic Daily Items (Loose &amp; Packaged):
               </label>
               <select
@@ -304,7 +304,7 @@ export default function BillingPage() {
                   selectBasicItem(e.target.value);
                   e.target.value = '';
                 }}
-                className="w-full rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] px-3 py-2 text-xs font-medium text-[#202820] sm:max-w-md"
+                className="w-full rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-3 py-2 text-xs font-medium text-[#292820] sm:max-w-md"
               >
                 <option value="" disabled>
                   -- Select a basic kirana / loose item --
@@ -319,10 +319,10 @@ export default function BillingPage() {
           </form>
 
           {draftItems.length > 0 && (
-            <div className="mt-4 rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] p-4">
+            <div className="mt-4 rounded-xl border border-[#B7A394] bg-[#F5F1EA] p-4">
               <div className="mb-2 space-y-1.5 text-xs">
                 {draftItems.map((it, idx) => (
-                  <div key={idx} className="flex items-center justify-between rounded-lg bg-white px-3 py-2">
+                  <div key={idx} className="flex items-center justify-between rounded-lg border border-[#DFD4C7] bg-white px-3 py-2">
                     <span>
                       <strong>{it.name}</strong> — {it.qty} {it.unit} (GST {it.gstPercent}%)
                     </span>
@@ -331,7 +331,7 @@ export default function BillingPage() {
                       <button
                         type="button"
                         onClick={() => setDraftItems((p) => p.filter((_, i) => i !== idx))}
-                        className="text-[#777F77] hover:text-red-700"
+                        className="text-[#77736B] hover:text-red-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -339,7 +339,7 @@ export default function BillingPage() {
                   </div>
                 ))}
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE9DD] pt-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#DFD4C7] pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <VoiceInput
                     type="text"
@@ -352,14 +352,14 @@ export default function BillingPage() {
                   <select
                     value={billType}
                     onChange={(e) => setBillType(e.target.value as 'sale' | 'udhaar')}
-                    className="rounded-xl border border-[#DCE9DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#202820]"
+                    className="rounded-xl border border-[#B7A394] bg-white px-3 py-1.5 text-xs font-semibold text-[#292820]"
                   >
                     <option value="sale">Paid (Cash/UPI)</option>
                     <option value="udhaar">Udhaar (Credit)</option>
                   </select>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-sm font-extrabold text-[#202820]">
+                  <span className="text-sm font-extrabold text-[#292820]">
                     Total: ₹{Math.round((draftSubtotal + draftGst) * 100) / 100} (incl. ₹{draftGst} GST)
                   </span>
                   <button
@@ -399,7 +399,7 @@ export default function BillingPage() {
         />
 
         <div className="vf-card p-4 sm:p-5">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-[#202820]">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-[#292820]">
             <Calculator className="h-5 w-5 text-[#294B38]" /> {t.voiceCalcTitle}
           </h2>
           <div className="flex gap-2">
@@ -422,7 +422,7 @@ export default function BillingPage() {
             </button>
           </div>
           {calcResult !== null && (
-            <div className="mt-3 flex items-center justify-between rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] p-3">
+            <div className="mt-3 flex items-center justify-between rounded-xl border border-[#B7A394] bg-[#F5F1EA] p-3">
               <span className="text-lg font-extrabold text-[#294B38]">Result: ₹{calcResult}</span>
               <button
                 type="button"
@@ -436,18 +436,18 @@ export default function BillingPage() {
         </div>
 
         <div className="vf-card p-4 sm:p-5">
-          <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-[#202820]">
+          <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-[#292820]">
             <Receipt className="h-5 w-5 text-[#294B38]" /> {t.customerBills}
           </h2>
           <div className="space-y-3">
             {bills.map((b) => (
               <div
                 key={b.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-[#EDF2ED] bg-[#F4F7F2]/75 p-4 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-4 sm:flex-row sm:items-center"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-[#202820]">{b.customerName}</span>
+                    <span className="font-bold text-[#292820]">{b.customerName}</span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
                         b.type === 'udhaar' ? 'bg-amber-100 text-amber-800' : 'bg-[#DCE9DD] text-[#294B38]'
@@ -455,27 +455,16 @@ export default function BillingPage() {
                     >
                       {b.type}
                     </span>
-                    <span className="text-xs text-[#777F77]">• {b.date}</span>
+                    <span className="text-xs text-[#77736B]">• {b.date}</span>
                   </div>
-                  <p className="mt-1 text-xs text-[#777F77]">
+                  <p className="mt-1 text-xs text-[#77736B]">
                     {b.items.length > 0
                       ? b.items.map((i) => `${i.name} (${i.qty} ${i.unit} @ ₹${i.rate})`).join(', ')
                       : b.description}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <div className="text-lg font-extrabold text-[#202820]">₹{b.totalAmount}</div>
-                    {b.type === 'udhaar' && (
-                      <div className="text-[11px] font-medium text-[#777F77]">
-                        Paid ₹{b.paidAmount ?? 0} · Remaining ₹
-                        {Math.max(
-                          0,
-                          Math.round((b.totalAmount - (b.paidAmount ?? 0)) * 100) / 100,
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <span className="text-lg font-extrabold text-[#294B38]">₹{b.totalAmount}</span>
                   <button
                     type="button"
                     onClick={() => downloadKhataBillPdf(b, user.businessName)}

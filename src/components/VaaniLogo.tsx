@@ -22,11 +22,11 @@ export default function VaaniLogo({ size = 36 }: { size?: number }) {
           <stop offset="100%" stopColor="#668875" />
         </linearGradient>
         <linearGradient id={waveId} x1="16" y1="18" x2="48" y2="46" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="0%" stopColor="#F5F1EA" />
           <stop offset="100%" stopColor="#DCE9DD" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="16" fill={`url(#${bgId})`} />
+      <rect width="64" height="64" rx="16" fill={`url(#${bgId})`} stroke="#B7A394" strokeOpacity="0.4" strokeWidth="1.5" />
       <path
         d="M18 22L28.5 43C29.6 45.2 32.4 45.2 33.5 43L44 22"
         stroke={`url(#${waveId})`}

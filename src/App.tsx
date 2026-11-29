@@ -1,5 +1,10 @@
+Changes
+import React from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+
 import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+main
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
@@ -13,12 +18,13 @@ import InvoicesPage from './pages/InvoicesPage';
 import LearningPage from './pages/LearningPage';
 import SettingsPage from './pages/SettingsPage';
 import FloatingVoiceOrb from './components/FloatingVoiceOrb';
+import HeroSculpture3D from './components/HeroSculpture3D';
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+function ProtectedLayout() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white text-sm font-semibold text-[#777F77]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F1EA] text-sm font-semibold text-[#77736B]">
         Loading VaaniFlow...
       </div>
     );
@@ -26,7 +32,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!user) return <Navigate to="/auth?mode=login" replace />;
   return (
     <>
-      {children}
+      <div aria-hidden="true" className="vf-ambient-3d">
+        <HeroSculpture3D variant="ambient" className="h-full w-full" />
+      </div>
+      <Outlet />
       <FloatingVoiceOrb />
     </>
   );
@@ -130,78 +139,17 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
-          <Route
-            path="/onboarding"
-            element={
-              <ProtectedRoute>
-                <OnboardingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/billing"
-            element={
-              <ProtectedRoute>
-                <BillingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/inventory"
-            element={
-              <ProtectedRoute>
-                <InventoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/khatabook"
-            element={
-              <ProtectedRoute>
-                <KhatabookPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/sites"
-            element={
-              <ProtectedRoute>
-                <SitesPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/invoices"
-            element={
-              <ProtectedRoute>
-                <InvoicesPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/learning"
-            element={
-              <ProtectedRoute>
-                <LearningPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute>
-                <SettingsPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route element={<ProtectedLayout />}>
+            <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/billing" element={<BillingPage />} />
+            <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/khatabook" element={<KhatabookPage />} />
+            <Route path="/sites" element={<SitesPage />} />
+            <Route path="/invoices" element={<InvoicesPage />} />
+            <Route path="/learning" element={<LearningPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

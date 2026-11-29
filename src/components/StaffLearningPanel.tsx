@@ -58,16 +58,16 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
   return (
     <div className="vf-card p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-base font-bold text-[#202820]">
+        <h3 className="flex items-center gap-2 text-base font-bold text-[#292820]">
           <GraduationCap className="h-5 w-5 text-[#294B38]" /> {t.staffTitle}
         </h3>
-        <span className="rounded-full bg-[#F4F7F2] px-2.5 py-0.5 text-xs font-semibold text-[#294B38]">
+        <span className="rounded-full border border-[#DFD4C7] bg-[#F5F1EA] px-2.5 py-0.5 text-xs font-semibold text-[#294B38]">
           For New Staff &amp; Workers
         </span>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[#DCE9DD] bg-[#F4F7F2] p-4">
+        <div className="rounded-2xl border border-[#B7A394] bg-[#F5F1EA] p-4">
           <p className="mb-2 text-xs font-semibold text-[#294B38]">
             New staff? Ask any question about rates, safety, or how to log work:
           </p>
@@ -93,7 +93,7 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && askCoach()}
               placeholder={t.askCoachPlaceholder}
-              className="flex-1 rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-xs text-[#202820] focus:border-[#668875] focus:outline-none"
+              className="flex-1 rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-xs text-[#292820] focus:border-[#294B38] focus:outline-none"
             />
             <button
               type="button"
@@ -106,7 +106,7 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
           </div>
 
           {answer && (
-            <div className="mt-3 rounded-xl border border-[#DCE9DD] bg-white p-3 text-xs text-[#202820] shadow-sm">
+            <div className="mt-3 rounded-xl border border-[#B7A394] bg-white p-3 text-xs text-[#292820] shadow-sm">
               <div className="mb-1 flex items-center justify-between font-bold text-[#294B38]">
                 <span>Voice Coach Guidance</span>
                 <button
@@ -122,18 +122,18 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
           )}
 
           <div className="mt-4 space-y-2">
-            <div className="text-xs font-bold text-[#202820]">Saved SOPs &amp; Trade Guides ({sops.length})</div>
+            <div className="text-xs font-bold text-[#292820]">Saved SOPs &amp; Trade Guides ({sops.length})</div>
             {sops.map((s) => (
-              <div key={s.id} className="rounded-lg border border-[#E3EBE3] bg-white p-2.5 text-xs">
-                <div className="font-bold text-[#202820]">{s.title}</div>
-                <div className="mt-0.5 text-[#777F77]">{s.content}</div>
+              <div key={s.id} className="rounded-lg border border-[#DFD4C7] bg-white p-2.5 text-xs">
+                <div className="font-bold text-[#292820]">{s.title}</div>
+                <div className="mt-0.5 text-[#77736B]">{s.content}</div>
               </div>
             ))}
           </div>
         </div>
 
-        <form onSubmit={handleAddSop} className="space-y-3 rounded-2xl border border-[#E3EBE3] bg-[#F4F7F2] p-4">
-          <div className="text-xs font-bold text-[#202820]">{t.addSopTitle}</div>
+        <form onSubmit={handleAddSop} className="space-y-3 rounded-2xl border border-[#B7A394] bg-[#F5F1EA] p-4">
+          <div className="text-xs font-bold text-[#292820]">{t.addSopTitle}</div>
           <VoiceInput
             type="text"
             value={title}

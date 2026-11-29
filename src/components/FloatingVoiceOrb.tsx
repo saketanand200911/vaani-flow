@@ -213,40 +213,26 @@ export default function FloatingVoiceOrb({
       }`}
     >
       {open && (
-        <div className="w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#252923] bg-white p-4 shadow-[0_24px_48px_-16px_rgba(32,40,32,0.24)]">
-          <div className="mb-3 flex items-center justify-between border-b border-[#E5E8E2] pb-2">
+        <div className="w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#B7A394] bg-white p-4 shadow-[0_24px_48px_-16px_rgba(56,40,32,0.28)]">
+          <div className="mb-3 flex items-center justify-between border-b border-[#DFD4C7] pb-2">
             <div className="flex items-center gap-2">
-              <span className={`h-2.5 w-2.5 rounded-full ${listening ? 'bg-red-500' : 'bg-[#668875]'}`} />
-              <span className="text-sm font-extrabold text-[#202820]">{t.voiceAssistant}</span>
-              <span className="rounded-full bg-[#F7F8F5] px-2 py-0.5 text-[11px] font-semibold text-[#294B38]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#668875]" />
+              <span className="text-sm font-extrabold text-[#292820]">{t.voiceAssistant}</span>
+              <span className="rounded-full bg-[#F5F1EA] px-2 py-0.5 text-[11px] font-semibold text-[#294B38]">
                 {voiceLang}
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => setAutoExecute((p) => !p)}
-                  title="Auto-Execute hands-free without clicking Confirm"
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    autoExecute ? 'bg-[#DCE9DD] text-[#294B38]' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  <Zap className="h-3 w-3" /> {autoExecute ? 'Auto' : 'Manual'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  if (listening) stopListening();
-                }}
-                aria-label="Close voice assistant"
-                className="rounded-lg p-1 text-[#777F77] hover:bg-[#F7F8F5] hover:text-[#202820]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                if (listening) stopListening();
+              }}
+              aria-label="Close voice assistant"
+              className="rounded-lg p-1 text-[#77736B] hover:bg-[#F5F1EA] hover:text-[#292820]"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
           <div className="flex gap-2">
@@ -265,7 +251,7 @@ export default function FloatingVoiceOrb({
               onChange={(e) => setTranscript(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && runVoiceCommand(undefined, true)}
               placeholder={t.tapToSpeak}
-              className="min-h-[40px] flex-1 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-2 text-xs text-[#202820] focus:border-[#668875] focus:bg-white focus:outline-none"
+              className="min-h-[40px] flex-1 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-3 py-2 text-xs text-[#292820] focus:border-[#294B38] focus:bg-white focus:outline-none"
             />
             <button
               type="button"
@@ -277,7 +263,7 @@ export default function FloatingVoiceOrb({
             </button>
           </div>
 
-          <p className="mt-2 flex items-center gap-1 text-[11px] text-[#777F77]">
+          <p className="mt-2 flex items-center gap-1 text-[11px] text-[#77736B]">
             <Sparkles className="h-3 w-3 text-[#668875]" />
             {user
               ? 'Alt+V • Speak hisab, bill, udhaar, or "Khatabook kholo".'
@@ -285,10 +271,10 @@ export default function FloatingVoiceOrb({
           </p>
 
           {publicSummary && (
-            <div className="mt-3 space-y-2 rounded-xl border border-[#252923] bg-[#F7F8F5] p-3 text-xs">
+            <div className="mt-3 space-y-2 rounded-xl border border-[#B7A394] bg-[#F5F1EA] p-3 text-xs">
               <div className="font-bold text-[#294B38]">{publicSummary.summary}</div>
               {publicSummary.calc && (
-                <div className="rounded-lg border border-[#E5E8E2] bg-white p-2 text-sm font-extrabold text-[#202820]">
+                <div className="rounded-lg border border-[#DFD4C7] bg-white p-2 text-sm font-extrabold text-[#292820]">
                   {publicSummary.calc}
                 </div>
               )}
@@ -302,16 +288,16 @@ export default function FloatingVoiceOrb({
           )}
 
           {preview && (
-            <div className="mt-3 rounded-xl border border-[#252923] bg-[#F7F8F5] p-3 text-xs">
+            <div className="mt-3 rounded-xl border border-[#B7A394] bg-[#F5F1EA] p-3 text-xs">
               <div className="font-bold text-[#294B38]">{preview.englishSummary}</div>
               {preview.data.calcResult !== undefined && (
                 <div className="mt-1.5 text-base font-extrabold text-[#294B38]">
                   {preview.data.expression} = {preview.data.calcResult}
                 </div>
               )}
-              {preview.data.answer && <p className="mt-1.5 text-[#202820]">{preview.data.answer}</p>}
+              {preview.data.answer && <p className="mt-1.5 text-[#292820]">{preview.data.answer}</p>}
               {preview.data.items && preview.data.items.length > 0 && (
-                <ul className="mt-2 space-y-1 rounded-lg border border-[#E5E8E2] bg-white p-2">
+                <ul className="mt-2 space-y-1 rounded-lg border border-[#DFD4C7] bg-white p-2">
                   {preview.data.items.map((item, i) => (
                     <li key={i} className="flex justify-between">
                       <span>
@@ -336,7 +322,7 @@ export default function FloatingVoiceOrb({
           )}
 
           {statusMsg && (
-            <div className="mt-2.5 rounded-xl border border-[#DCE9DD] bg-[#F7F8F5] p-2.5 text-xs font-semibold text-[#294B38]">
+            <div className="mt-2.5 rounded-xl border border-[#668875]/40 bg-[#F5F1EA] p-2.5 text-xs font-semibold text-[#294B38]">
               {statusMsg}
             </div>
           )}
