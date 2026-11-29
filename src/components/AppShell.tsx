@@ -86,15 +86,15 @@ export default function AppShell({
 
   return (
     <div className="vf-shell">
-      {/* Desktop / Laptop Sticky Sidebar (>1024px) */}
-      <aside className="vf-sidebar border-r border-[#E5E8E2] bg-[#F7F8F5] px-3.5 py-5">
+      {/* Desktop / Laptop Sticky Espresso Sidebar (>1024px) */}
+      <aside className="vf-sidebar border-r border-[#514033] bg-[#382820] px-3.5 py-5 text-[#F5F1EA] shadow-[4px_0_24px_-14px_rgba(41,40,32,0.45)]">
         <Link to="/dashboard" className="flex items-center gap-2.5 px-2 pb-5">
-          <VaaniLogo size={32} />
+          <VaaniLogo size={34} />
           <div className="min-w-0">
-            <div className="truncate text-base font-extrabold tracking-tight text-[#202820]">
+            <div className="truncate text-base font-extrabold tracking-tight text-[#FFFFFF]">
               VaaniFlow
             </div>
-            <div className="truncate text-[11px] font-medium text-[#777F77]">
+            <div className="truncate text-[11px] font-medium text-[#CBBBA8]">
               Voice Business OS
             </div>
           </div>
@@ -108,24 +108,28 @@ export default function AppShell({
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition ${
+                className={`flex min-h-[42px] items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition-all duration-150 ${
                   active
-                    ? 'border border-[#252923] bg-white text-[#294B38] shadow-sm'
-                    : 'border border-transparent text-[#777F77] hover:bg-white/80 hover:text-[#202820]'
+                    ? 'border border-[#668875]/60 bg-[#294B38] text-[#FFFFFF] shadow-sm'
+                    : 'border border-transparent text-[#EAE0D4] hover:bg-[#514033] hover:text-[#FFFFFF]'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#294B38]' : 'text-[#668875]'}`} />
+                <Icon
+                  className={`h-4 w-4 shrink-0 transition-colors ${
+                    active ? 'text-[#DCE9DD]' : 'text-[#668875]'
+                  }`}
+                />
                 <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="mt-4 border-t border-[#E5E8E2] pt-4">
+        <div className="mt-4 border-t border-[#514033] pt-4">
           {user && (
-            <div className="mb-2.5 rounded-xl border border-[#E5E8E2] bg-white px-3 py-2.5">
-              <div className="truncate text-xs font-bold text-[#202820]">{user.businessName}</div>
-              <div className="truncate text-[11px] text-[#777F77]">
+            <div className="mb-2.5 rounded-xl border border-[#514033] bg-[#514033]/55 px-3 py-2.5">
+              <div className="truncate text-xs font-bold text-[#FFFFFF]">{user.businessName}</div>
+              <div className="truncate text-[11px] text-[#D7C9BA]">
                 {user.name} • {user.subCategory}
               </div>
             </div>
@@ -133,9 +137,9 @@ export default function AppShell({
           <button
             type="button"
             onClick={handleLogout}
-            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-[#777F77] transition hover:bg-white hover:text-red-700"
+            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-[#EAE0D4] transition hover:bg-[#514033] hover:text-[#FFFFFF]"
           >
-            <LogOut className="h-4 w-4 shrink-0" />
+            <LogOut className="h-4 w-4 shrink-0 text-[#668875]" />
             <span>{t.logout}</span>
           </button>
         </div>
@@ -145,16 +149,16 @@ export default function AppShell({
       <div className="vf-main-wrap">
         {backgroundSlot}
 
-        {/* Mobile & Tablet Header (<=1024px) */}
-        <header className="vf-mobile-header sticky top-0 z-30 items-center justify-between gap-2 border-b border-[#E5E8E2] bg-white/95 px-3.5 py-3 backdrop-blur-sm sm:px-4">
-          <Link to="/dashboard" className="flex min-w-0 flex-1 items-center gap-2">
+        {/* Mobile & Tablet Espresso Header (<=1024px) */}
+        <header className="vf-mobile-header sticky top-0 z-30 items-center justify-between gap-2 border-b border-[#514033] bg-[#382820] px-3.5 py-3 text-[#F5F1EA] shadow-sm sm:px-4">
+          <Link to="/dashboard" className="flex min-w-0 flex-1 items-center gap-2.5">
             <VaaniLogo size={30} />
             <div className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-extrabold tracking-tight text-[#202820]">
+              <span className="block truncate text-sm font-extrabold tracking-tight text-[#FFFFFF]">
                 VaaniFlow
               </span>
               {user && (
-                <span className="block truncate text-[11px] font-medium text-[#777F77]">
+                <span className="block truncate text-[11px] font-medium text-[#D7C9BA]">
                   {user.businessName}
                 </span>
               )}
@@ -166,11 +170,11 @@ export default function AppShell({
               <span
                 className={`hidden items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${
                   ollamaOnline
-                    ? 'border-[#DCE9DD] bg-[#DCE9DD]/60 text-[#294B38]'
-                    : 'border-[#E5E8E2] bg-[#F7F8F5] text-[#777F77]'
+                    ? 'border-[#668875]/60 bg-[#294B38] text-[#DCE9DD]'
+                    : 'border-[#514033] bg-[#514033] text-[#EAE0D4]'
                 }`}
               >
-                <Cpu className="h-3 w-3" />
+                <Cpu className="h-3 w-3 text-[#668875]" />
                 {ollamaOnline ? ollamaModel || 'Ollama' : 'Fallback'}
               </span>
             )}
@@ -178,7 +182,7 @@ export default function AppShell({
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#252923] bg-white text-[#202820] hover:bg-[#F7F8F5]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#B7A394]/60 bg-[#514033] text-[#F5F1EA] transition hover:bg-[#668875]"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -186,24 +190,24 @@ export default function AppShell({
         </header>
 
         {/* Desktop Context Top Strip (>1024px) */}
-        <div className="vf-desktop-strip border-b border-[#E5E8E2] bg-white/90 px-7 py-3 xl:px-10">
+        <div className="vf-desktop-strip border-b border-[#DFD4C7] bg-[#F5F1EA]/90 px-7 py-3 backdrop-blur-sm xl:px-10">
           <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5 text-xs">
               {user && (
                 <>
-                  <span className="rounded-full border border-[#DCE9DD] bg-[#DCE9DD]/60 px-2.5 py-1 font-semibold text-[#294B38]">
+                  <span className="rounded-full border border-[#B7A394] bg-[#FFFFFF] px-2.5 py-1 font-semibold text-[#294B38]">
                     {user.subCategory}
                   </span>
-                  <span className="font-bold text-[#202820]">{user.businessName}</span>
-                  <span className="text-[#E5E8E2]">•</span>
+                  <span className="font-bold text-[#292820]">{user.businessName}</span>
+                  <span className="text-[#B7A394]">•</span>
                 </>
               )}
-              <span className="inline-flex items-center gap-1 font-medium text-[#777F77]">
+              <span className="inline-flex items-center gap-1 font-medium text-[#77736B]">
                 <Calendar className="h-3.5 w-3.5 text-[#668875]" />
                 {todayLabel}
               </span>
-              <span className="text-[#E5E8E2]">•</span>
-              <span className="font-medium text-[#777F77]">Voice: {voiceLang}</span>
+              <span className="text-[#B7A394]">•</span>
+              <span className="font-medium text-[#77736B]">Voice: {voiceLang}</span>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -213,11 +217,11 @@ export default function AppShell({
                   title={ollamaOnline ? `Ollama (${ollamaModel})` : 'Fallback Engine'}
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
                     ollamaOnline
-                      ? 'border-[#DCE9DD] bg-[#DCE9DD]/70 text-[#294B38]'
-                      : 'border-[#E5E8E2] bg-[#F7F8F5] text-[#777F77]'
+                      ? 'border-[#668875]/60 bg-[#DCE9DD] text-[#294B38]'
+                      : 'border-[#B7A394] bg-[#EAE0D4] text-[#77736B]'
                   }`}
                 >
-                  <Cpu className="h-3.5 w-3.5 text-[#668875]" />
+                  <Cpu className="h-3.5 w-3.5 text-[#294B38]" />
                   {ollamaOnline ? ollamaModel || 'Ollama' : 'Fallback'}
                 </div>
               )}
@@ -231,7 +235,7 @@ export default function AppShell({
         {/* Mobile Bottom Navigation (<=767px) */}
         <nav
           aria-label="Mobile bottom navigation"
-          className="vf-bottom-nav fixed inset-x-0 bottom-0 z-30 grid-cols-5 border-t border-[#E5E8E2] bg-white/95 px-1 py-1.5 backdrop-blur-sm"
+          className="vf-bottom-nav fixed inset-x-0 bottom-0 z-30 grid-cols-5 border-t border-[#B7A394] bg-[#FFFFFF]/95 px-1 py-1.5 backdrop-blur-sm"
         >
           {bottomNavItems.map((item) => {
             const active = location.pathname === item.to;
@@ -241,10 +245,10 @@ export default function AppShell({
                 key={item.to}
                 to={item.to}
                 className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold transition ${
-                  active ? 'bg-[#DCE9DD]/75 text-[#294B38]' : 'text-[#777F77]'
+                  active ? 'bg-[#294B38] text-[#FFFFFF]' : 'text-[#77736B] hover:text-[#292820]'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-4 w-4 ${active ? 'text-[#DCE9DD]' : 'text-[#668875]'}`} />
                 <span className="truncate">{item.label}</span>
               </Link>
             );
@@ -252,37 +256,37 @@ export default function AppShell({
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold text-[#777F77]"
+            className="flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold text-[#77736B] hover:text-[#292820]"
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <MoreHorizontal className="h-4 w-4 text-[#668875]" />
             <span>More</span>
           </button>
         </nav>
       </div>
 
-      {/* Tablet / Mobile Navigation Drawer */}
+      {/* Tablet / Mobile Espresso Navigation Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#202820]/25 backdrop-blur-[1px] min-[1025px]:hidden">
-          <div className="flex h-full w-full max-w-xs flex-col border-l border-[#252923] bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#E5E8E2] pb-4">
-              <div className="flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#292820]/40 backdrop-blur-[1px] min-[1025px]:hidden">
+          <div className="flex h-full w-full max-w-xs flex-col border-l border-[#514033] bg-[#382820] p-5 text-[#F5F1EA] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#514033] pb-4">
+              <div className="flex items-center gap-2.5">
                 <VaaniLogo size={28} />
-                <span className="text-base font-extrabold text-[#202820]">VaaniFlow</span>
+                <span className="text-base font-extrabold text-[#FFFFFF]">VaaniFlow</span>
               </div>
               <button
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setDrawerOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E8E2] text-[#202820] hover:bg-[#F7F8F5]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#514033] bg-[#514033] text-[#F5F1EA] hover:bg-[#668875]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {user && (
-              <div className="mt-4 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] p-3 text-xs">
-                <div className="font-bold text-[#202820]">{user.businessName}</div>
-                <div className="mt-0.5 text-[#777F77]">
+              <div className="mt-4 rounded-xl border border-[#514033] bg-[#514033]/65 p-3 text-xs">
+                <div className="font-bold text-[#FFFFFF]">{user.businessName}</div>
+                <div className="mt-0.5 text-[#D7C9BA]">
                   {user.name} • {user.subCategory} • {voiceLang}
                 </div>
               </div>
@@ -301,13 +305,13 @@ export default function AppShell({
                     key={item.to}
                     to={item.to}
                     onClick={() => setDrawerOpen(false)}
-                    className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                    className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
                       active
-                        ? 'border border-[#252923] bg-[#F7F8F5] text-[#294B38]'
-                        : 'text-[#202820] hover:bg-[#F7F8F5]'
+                        ? 'bg-[#294B38] text-[#FFFFFF]'
+                        : 'text-[#EAE0D4] hover:bg-[#514033] hover:text-[#FFFFFF]'
                     }`}
                   >
-                    <Icon className="h-4 w-4 text-[#668875]" />
+                    <Icon className={`h-4 w-4 ${active ? 'text-[#DCE9DD]' : 'text-[#668875]'}`} />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -317,7 +321,7 @@ export default function AppShell({
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] text-sm font-semibold text-red-700 hover:bg-red-50"
+              className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#514033] bg-[#514033] text-sm font-semibold text-[#F5F1EA] transition hover:bg-red-900/80"
             >
               <LogOut className="h-4 w-4" />
               {t.logout}

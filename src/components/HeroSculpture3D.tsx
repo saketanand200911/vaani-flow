@@ -127,23 +127,23 @@ function LiquidGlassSculpture({
 
   return (
     <>
-      <ambientLight intensity={1.2} color="#ffffff" />
-      <directionalLight position={[4, 6, 5]} intensity={1.75} color="#ffffff" />
-      <directionalLight position={[-4, -2, 3]} intensity={0.9} color="#DCE9DD" />
-      <pointLight ref={dynamicLightRef} position={[2, 2, 3.5]} intensity={2.1} color="#668875" />
+      <ambientLight intensity={1.15} color="#FAF6EF" />
+      <directionalLight position={[4, 6, 5]} intensity={1.8} color="#FFF8EC" />
+      <directionalLight position={[-4, -2, 3]} intensity={1.0} color="#DCE9DD" />
+      <pointLight ref={dynamicLightRef} position={[2, 2, 3.5]} intensity={2.35} color="#668875" />
 
       <Environment resolution={256} frames={1}>
         <Lightformer
           form="rect"
           intensity={2.4}
-          color="#ffffff"
+          color="#FFF7E8"
           position={[0, 5, 2]}
           rotation={[Math.PI / 2, 0, 0]}
           scale={[10, 6, 1]}
         />
         <Lightformer
           form="ring"
-          intensity={1.6}
+          intensity={1.7}
           color="#DCE9DD"
           position={[-4, 1, 3]}
           rotation={[0, Math.PI / 3, 0]}
@@ -151,11 +151,19 @@ function LiquidGlassSculpture({
         />
         <Lightformer
           form="rect"
-          intensity={1.7}
+          intensity={1.8}
           color="#294B38"
           position={[4, -2, -2]}
           rotation={[0, -Math.PI / 3, 0]}
           scale={[6, 3, 1]}
+        />
+        <Lightformer
+          form="circle"
+          intensity={1.5}
+          color="#E8D8C3"
+          position={[-3, 3, -3]}
+          rotation={[0, Math.PI / 4, 0]}
+          scale={[5, 5, 1]}
         />
       </Environment>
 
@@ -164,18 +172,19 @@ function LiquidGlassSculpture({
           <mesh>
             <tubeGeometry args={[ribbonCurve, 160, 0.24, 32, true]} />
             <meshPhysicalMaterial
-              color="#F4F7F2"
+              color="#F5F1EA"
               transmission={0.82}
-              thickness={1.4}
+              thickness={1.45}
               roughness={0.08}
-              metalness={0.02}
+              metalness={0.03}
               ior={1.46}
               clearcoat={1}
               clearcoatRoughness={0.06}
               attenuationColor="#668875"
-              attenuationDistance={2.0}
-              sheen={0.5}
+              attenuationDistance={1.95}
+              sheen={0.6}
               sheenColor="#294B38"
+              iridescence={0.2}
             />
           </mesh>
 
@@ -183,23 +192,25 @@ function LiquidGlassSculpture({
             <torusKnotGeometry args={[0.92, 0.13, 160, 24, 2, 3]} />
             <meshPhysicalMaterial
               color="#294B38"
-              roughness={0.25}
-              metalness={0.45}
-              clearcoat={0.8}
-              clearcoatRoughness={0.14}
+              roughness={0.22}
+              metalness={0.5}
+              clearcoat={0.85}
+              clearcoatRoughness={0.12}
+              sheen={0.4}
+              sheenColor="#E8D8C3"
             />
           </mesh>
 
           <mesh ref={outerRingRef} rotation={[Math.PI * 0.38, 0.2, 0]}>
-            <torusGeometry args={[1.66, 0.03, 20, 128]} />
+            <torusGeometry args={[1.66, 0.032, 20, 128]} />
             <meshPhysicalMaterial
-              color="#DCE9DD"
-              transmission={0.7}
-              thickness={0.6}
+              color="#E8D8C3"
+              transmission={0.68}
+              thickness={0.65}
               roughness={0.1}
-              ior={1.42}
-              attenuationColor="#294B38"
-              attenuationDistance={2.4}
+              ior={1.44}
+              attenuationColor="#668875"
+              attenuationDistance={2.2}
             />
           </mesh>
 
@@ -208,9 +219,9 @@ function LiquidGlassSculpture({
               <mesh key={idx} position={p.pos}>
                 <sphereGeometry args={[p.r, 24, 24]} />
                 <meshPhysicalMaterial
-                  color="#DCE9DD"
-                  transmission={0.78}
-                  thickness={0.8}
+                  color="#EAE0D4"
+                  transmission={0.76}
+                  thickness={0.85}
                   roughness={0.06}
                   ior={1.48}
                   attenuationColor="#668875"
@@ -224,11 +235,11 @@ function LiquidGlassSculpture({
       {!ambientMode && (
         <ContactShadows
           position={[0, -1.78, 0]}
-          opacity={0.16}
+          opacity={0.18}
           scale={7}
           blur={2.8}
           far={3.5}
-          color="#202820"
+          color="#382820"
         />
       )}
     </>
@@ -241,9 +252,9 @@ function SculptureFallback() {
       <svg viewBox="0 0 320 320" className="h-full w-full max-w-[320px] opacity-90">
         <defs>
           <linearGradient id="ribbonFallback" x1="40" y1="40" x2="280" y2="280" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
-            <stop offset="50%" stopColor="#DCE9DD" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#668875" stopOpacity="0.82" />
+            <stop offset="0%" stopColor="#F5F1EA" stopOpacity="0.95" />
+            <stop offset="48%" stopColor="#DCE9DD" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#668875" stopOpacity="0.85" />
           </linearGradient>
           <linearGradient id="ribbonCore" x1="80" y1="80" x2="240" y2="240" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#294B38" />
@@ -257,7 +268,8 @@ function SculptureFallback() {
           ry="74"
           transform="rotate(-24 160 160)"
           fill="none"
-          stroke="#DCE9DD"
+          stroke="#B7A394"
+          strokeOpacity="0.45"
           strokeWidth="3.5"
         />
         <path
@@ -289,6 +301,7 @@ export default function HeroSculpture3D({
   variant = 'hero',
 }: HeroSculpture3DProps) {
   const [canRender3D, setCanRender3D] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const pointerRef = useRef({ x: 0, y: 0 });
   const scrollRef = useRef(0);
   const hoveredRef = useRef(false);
@@ -298,9 +311,10 @@ export default function HeroSculpture3D({
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const isSmallMobile = typeof window !== 'undefined' && window.innerWidth <= 480;
-    setCanRender3D(!reduced && !(ambientMode && isSmallMobile) && supportsWebGL());
-  }, [ambientMode]);
+    const compact = typeof window !== 'undefined' && window.innerWidth < 768;
+    setIsCompactViewport(compact);
+    setCanRender3D(!reduced && supportsWebGL());
+  }, []);
 
   useEffect(() => {
     function handlePointerMove(e: PointerEvent) {
@@ -338,16 +352,20 @@ export default function HeroSculpture3D({
       {!ambientMode && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-6 rounded-full bg-[radial-gradient(circle_at_50%_48%,rgba(220,233,221,0.52)_0%,rgba(247,248,245,0.28)_45%,rgba(255,255,255,0)_74%)]"
+          className="pointer-events-none absolute inset-6 rounded-full bg-[radial-gradient(circle_at_50%_48%,rgba(220,233,221,0.48)_0%,rgba(234,224,212,0.34)_48%,rgba(245,241,234,0)_74%)]"
         />
       )}
 
       {canRender3D ? (
         <CanvasErrorBoundary fallback={<SculptureFallback />}>
           <Canvas
-            dpr={ambientMode ? [1, 1.5] : [1, 2]}
+            dpr={isCompactViewport ? [1, 1.25] : ambientMode ? [1, 1.5] : [1, 2]}
             camera={{ position: [0, 0.2, 4.75], fov: 38 }}
-            gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+            gl={{
+              alpha: true,
+              antialias: true,
+              powerPreference: ambientMode ? 'default' : 'high-performance',
+            }}
             className="h-full w-full"
           >
             <LiquidGlassSculpture

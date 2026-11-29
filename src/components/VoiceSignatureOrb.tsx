@@ -50,12 +50,12 @@ export default function VoiceSignatureOrb({
   const isActive = isListening || isProcessing || isSpeaking;
 
   const sphereBackground = isListening
-    ? 'radial-gradient(circle at 30% 26%, #FFFFFF 0%, #DCE9DD 34%, #668875 68%, #294B38 100%)'
+    ? 'radial-gradient(circle at 30% 26%, #FFFDF8 0%, #DCE9DD 34%, #668875 68%, #294B38 100%)'
     : isProcessing
-      ? 'radial-gradient(circle at 30% 26%, #FFFFFF 0%, #E7EFE8 32%, #7D9C8A 66%, #294B38 100%)'
+      ? 'radial-gradient(circle at 30% 26%, #FFFDF8 0%, #EAE0D4 30%, #7D9C8A 66%, #294B38 100%)'
       : isSpeaking
-        ? 'radial-gradient(circle at 30% 26%, #FFFFFF 0%, #CFE4D2 30%, #4E7660 66%, #203D2D 100%)'
-        : 'radial-gradient(circle at 30% 26%, #FFFFFF 0%, #EEF4EE 38%, #A5BEAC 72%, #668875 100%)';
+        ? 'radial-gradient(circle at 30% 26%, #FFFDF8 0%, #CFE4D2 30%, #4E7660 66%, #294B38 100%)'
+        : 'radial-gradient(circle at 30% 26%, #FFFDF8 0%, #EAE0D4 34%, #A5BEAC 70%, #668875 100%)';
 
   const content = (
     <>
@@ -112,7 +112,7 @@ export default function VoiceSignatureOrb({
       {/* Translucent 3D Glass Core */}
       <span
         style={{ background: sphereBackground }}
-        className={`orb-breathe relative flex ${dims.sphere} items-center justify-center overflow-hidden rounded-full border border-white/85 shadow-[0_18px_38px_-12px_rgba(41,75,56,0.34),inset_0_3px_10px_rgba(255,255,255,0.85),inset_0_-8px_16px_rgba(41,75,56,0.22)] transition-transform duration-300`}
+        className={`orb-breathe relative flex ${dims.sphere} items-center justify-center overflow-hidden rounded-full border border-[#EAE0D4] shadow-[0_18px_38px_-12px_rgba(56,40,32,0.34),inset_0_3px_10px_rgba(255,253,248,0.88),inset_0_-8px_16px_rgba(41,75,56,0.22)] transition-transform duration-300`}
       >
         {/* Top-left translucent glass highlight */}
         <span

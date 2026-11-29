@@ -107,7 +107,7 @@ export default function VoiceCommandBar({
                 <span className="h-2 w-2 rounded-full bg-[#668875]" />
                 {orbState}
               </div>
-              <div className="mt-0.5 text-xs text-[#777F77]">Language: {language}</div>
+              <div className="mt-0.5 text-xs text-[#77736B]">Language: {language}</div>
             </div>
           </div>
         )}
@@ -134,7 +134,7 @@ export default function VoiceCommandBar({
                 onChange={(e) => setTranscript(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleParse()}
                 placeholder={t.tapToSpeak}
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3.5 py-2.5 text-sm text-[#202820] placeholder-[#777F77] focus:border-[#668875] focus:bg-white focus:outline-none"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-3.5 py-2.5 text-sm text-[#292820] placeholder-[#77736B] focus:border-[#294B38] focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
@@ -149,7 +149,7 @@ export default function VoiceCommandBar({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#777F77]">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#77736B]">
               <Sparkles className="h-3 w-3 text-[#668875]" /> {t.trySaying}
             </span>
             {examples.map((ex) => (
@@ -160,7 +160,7 @@ export default function VoiceCommandBar({
                   setTranscript(ex);
                   handleParse(ex);
                 }}
-                className="inline-flex min-h-[36px] max-w-full items-center rounded-full border border-[#E5E8E2] bg-[#F7F8F5] px-3.5 py-1.5 text-left text-xs font-medium text-[#202820] transition hover:border-[#668875] hover:bg-[#DCE9DD]/50"
+                className="inline-flex min-h-[36px] max-w-full items-center rounded-full border border-[#DFD4C7] bg-[#F5F1EA] px-3.5 py-1.5 text-left text-xs font-medium text-[#292820] transition hover:border-[#B7A394] hover:bg-[#EAE0D4]"
               >
                 {ex}
               </button>
@@ -171,54 +171,54 @@ export default function VoiceCommandBar({
 
       {error && <p className="mt-2.5 text-xs text-amber-800">{error}</p>}
       {statusMsg && (
-        <p className="mt-2.5 rounded-xl border border-[#DCE9DD] bg-[#F7F8F5] px-3 py-2 text-xs font-semibold text-[#294B38]">
+        <p className="mt-2.5 rounded-xl border border-[#668875]/40 bg-[#F5F1EA] px-3 py-2 text-xs font-semibold text-[#294B38]">
           {statusMsg}
         </p>
       )}
 
       {preview && (
-        <div className="mt-4 rounded-xl border border-[#252923] bg-[#F7F8F5] p-4">
+        <div className="mt-4 rounded-xl border border-[#B7A394] bg-[#F5F1EA] p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md bg-[#294B38] px-2 py-0.5 text-[11px] font-bold uppercase text-white">
                   {preview.intent.replace('_', ' ')}
                 </span>
-                <span className="text-xs font-semibold text-[#777F77]">
+                <span className="text-xs font-semibold text-[#77736B]">
                   Engine: {preview.engine} {preview.model ? `(${preview.model})` : ''}
                 </span>
               </div>
-              <p className="mt-1.5 text-sm font-bold text-[#202820]">{preview.englishSummary}</p>
+              <p className="mt-1.5 text-sm font-bold text-[#292820]">{preview.englishSummary}</p>
             </div>
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="rounded-lg p-1 text-[#777F77] hover:bg-white hover:text-[#202820]"
+              className="rounded-lg p-1 text-[#77736B] hover:bg-white hover:text-[#292820]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           {preview.data.calcResult !== undefined && (
-            <div className="mt-2 rounded-lg border border-[#E5E8E2] bg-white p-3 text-lg font-extrabold text-[#294B38]">
+            <div className="mt-2 rounded-lg border border-[#DFD4C7] bg-white p-3 text-lg font-extrabold text-[#294B38]">
               {preview.data.expression} = {preview.data.calcResult}
             </div>
           )}
 
           {preview.data.answer && (
-            <div className="mt-2 rounded-lg border border-[#E5E8E2] bg-white p-3 text-sm text-[#202820]">
+            <div className="mt-2 rounded-lg border border-[#DFD4C7] bg-white p-3 text-sm text-[#292820]">
               {preview.data.answer}
             </div>
           )}
 
           {preview.data.items && preview.data.items.length > 0 && (
-            <ul className="mt-2.5 space-y-1 rounded-lg border border-[#E5E8E2] bg-white p-3 text-xs text-[#202820]">
+            <ul className="mt-2.5 space-y-1 rounded-lg border border-[#DFD4C7] bg-white p-3 text-xs text-[#292820]">
               {preview.data.items.map((item, idx) => (
                 <li key={idx} className="flex justify-between gap-2">
                   <span>
                     {item.name} ({item.qty} {item.unit})
                   </span>
-                  {item.amount > 0 && <span className="font-bold">₹{item.amount}</span>}
+                  {item.amount > 0 && <span className="font-bold text-[#294B38]">₹{item.amount}</span>}
                 </li>
               ))}
             </ul>

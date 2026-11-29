@@ -37,7 +37,7 @@ export default function InvoicesPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <h1 className="vf-page-title flex items-center gap-2 font-extrabold text-[#202820]">
+        <h1 className="vf-page-title flex items-center gap-2 font-extrabold text-[#292820]">
           <FileText className="h-6 w-6 text-[#294B38]" /> {t.invoices}
         </h1>
 
@@ -55,13 +55,13 @@ export default function InvoicesPage() {
                       <span className="rounded bg-[#294B38] px-2 py-0.5 text-xs font-bold text-white">
                         {inv.invoiceNumber}
                       </span>
-                      <span className="font-bold text-[#202820]">{inv.customerName}</span>
-                      <span className="text-xs text-[#777F77]">• {inv.date}</span>
+                      <span className="font-bold text-[#292820]">{inv.customerName}</span>
+                      <span className="text-xs text-[#77736B]">• {inv.date}</span>
                     </div>
-                    <p className="mt-1 text-xs text-[#777F77]">{inv.summary}</p>
+                    <p className="mt-1 text-xs text-[#77736B]">{inv.summary}</p>
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <span className="text-lg font-extrabold text-[#202820]">₹{inv.totalAmount}</span>
+                    <span className="text-lg font-extrabold text-[#294B38]">₹{inv.totalAmount}</span>
                     <button
                       type="button"
                       onClick={() => downloadEnglishInvoicePdf(inv, user.businessName)}
@@ -79,13 +79,13 @@ export default function InvoicesPage() {
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-[#202820]">{b.customerName}</span>
-                      <span className="text-xs text-[#777F77]">• {b.date}</span>
+                      <span className="font-bold text-[#292820]">{b.customerName}</span>
+                      <span className="text-xs text-[#77736B]">• {b.date}</span>
                     </div>
-                    <p className="mt-1 text-xs text-[#777F77]">{b.description}</p>
+                    <p className="mt-1 text-xs text-[#77736B]">{b.description}</p>
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <span className="text-lg font-extrabold text-[#202820]">₹{b.totalAmount}</span>
+                    <span className="text-lg font-extrabold text-[#294B38]">₹{b.totalAmount}</span>
                     <button
                       type="button"
                       onClick={() => downloadKhataBillPdf(b, user.businessName)}

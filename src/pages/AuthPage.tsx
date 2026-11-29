@@ -173,18 +173,18 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-white px-4 py-10 text-[#202820]">
+    <div className="flex min-h-screen flex-col justify-center bg-[#F5F1EA] px-4 py-10 text-[#292820]">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <Link to="/" className="flex items-center gap-2.5">
             <VaaniLogo size={36} />
-            <span className="text-xl font-extrabold tracking-tight text-[#202820]">VaaniFlow</span>
+            <span className="text-xl font-extrabold tracking-tight text-[#292820]">VaaniFlow</span>
           </Link>
           <MicControlsBar />
         </div>
 
         {/* Voice Command Login Strip */}
-        <div className="vf-card mb-4 bg-[#F7F8F5] p-3.5">
+        <div className="vf-card mb-4 p-3.5">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-bold text-[#294B38]">
               {t.speakToLogin} ({voiceLang})
@@ -211,18 +211,18 @@ export default function AuthPage() {
               onChange={(e) => setVoiceCmd(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleVoiceAuthCommand(voiceCmd)}
               placeholder='Try saying: "Google login" or "Demo shopkeeper"'
-              className="flex-1 rounded-xl border border-[#DCE9DD] bg-white px-3 py-1.5 text-xs text-[#202820] focus:border-[#668875] focus:outline-none"
+              className="flex-1 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-3 py-1.5 text-xs text-[#292820] focus:border-[#294B38] focus:bg-white focus:outline-none"
             />
             <button
               type="button"
               onClick={() => handleVoiceAuthCommand('Google login')}
-              className="rounded-xl border border-[#DCE9DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#294B38] hover:bg-[#DCE9DD]/50"
+              className="rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-2.5 py-1.5 text-xs font-semibold text-[#294B38] hover:bg-[#EAE0D4]"
             >
               &ldquo;Google login&rdquo;
             </button>
           </div>
           {voiceStatus && (
-            <p className="mt-2 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-[#294B38]">
+            <p className="mt-2 rounded-lg bg-[#F5F1EA] px-2.5 py-1.5 text-xs font-semibold text-[#294B38]">
               {voiceStatus}
             </p>
           )}
@@ -231,7 +231,7 @@ export default function AuthPage() {
         <div className="vf-card p-6 sm:p-7">
           <div
             className={`mb-5 rounded-xl p-2 transition ${
-              googleHighlighted ? 'bg-[#F4F7F2] ring-2 ring-[#668875]' : ''
+              googleHighlighted ? 'bg-[#F5F1EA] ring-2 ring-[#668875]' : ''
             }`}
           >
             <div ref={googleBtnRef} className="flex justify-center" />
@@ -239,14 +239,14 @@ export default function AuthPage() {
 
           <div className="relative mb-5 text-center">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#E3EBE3]" />
+              <div className="w-full border-t border-[#DFD4C7]" />
             </div>
-            <span className="relative bg-white px-3 text-xs font-medium text-[#777F77]">
+            <span className="relative bg-white px-3 text-xs font-medium text-[#77736B]">
               or continue with Phone / Email (Voice-Enabled)
             </span>
           </div>
 
-          <div className="mb-5 grid grid-cols-2 rounded-xl bg-[#F4F7F2] p-1">
+          <div className="mb-5 grid grid-cols-2 rounded-xl bg-[#EAE0D4]/70 p-1">
             <button
               type="button"
               onClick={() => {
@@ -254,7 +254,7 @@ export default function AuthPage() {
                 setError(null);
               }}
               className={`rounded-lg py-2 text-sm font-semibold transition ${
-                tab === 'login' ? 'bg-white text-[#202820] shadow-sm' : 'text-[#777F77]'
+                tab === 'login' ? 'bg-white text-[#292820] shadow-sm' : 'text-[#77736B]'
               }`}
             >
               {t.signIn}
@@ -266,7 +266,7 @@ export default function AuthPage() {
                 setError(null);
               }}
               className={`rounded-lg py-2 text-sm font-semibold transition ${
-                tab === 'register' ? 'bg-white text-[#202820] shadow-sm' : 'text-[#777F77]'
+                tab === 'register' ? 'bg-white text-[#292820] shadow-sm' : 'text-[#77736B]'
               }`}
             >
               {t.createAccount}
@@ -283,7 +283,7 @@ export default function AuthPage() {
             {tab === 'register' ? (
               <>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#202820]">Your Name</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#292820]">Your Name</label>
                   <VoiceInput
                     type="text"
                     required
@@ -295,7 +295,7 @@ export default function AuthPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#202820]">
+                  <label className="mb-1 block text-xs font-semibold text-[#292820]">
                     Shop / Business / Work Name
                   </label>
                   <VoiceInput
@@ -309,7 +309,7 @@ export default function AuthPage() {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#202820]">Phone Number</label>
+                    <label className="mb-1 block text-xs font-semibold text-[#292820]">Phone Number</label>
                     <VoiceInput
                       type="tel"
                       value={phone}
@@ -320,7 +320,7 @@ export default function AuthPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-[#202820]">
+                    <label className="mb-1 block text-xs font-semibold text-[#292820]">
                       Email (Optional)
                     </label>
                     <VoiceInput
@@ -336,7 +336,7 @@ export default function AuthPage() {
               </>
             ) : (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#202820]">
+                <label className="mb-1 block text-xs font-semibold text-[#292820]">
                   Phone Number or Email
                 </label>
                 <VoiceInput
@@ -352,7 +352,7 @@ export default function AuthPage() {
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#202820]">Password</label>
+              <label className="mb-1 block text-xs font-semibold text-[#292820]">Password</label>
               <VoiceInput
                 type="password"
                 required
@@ -375,8 +375,8 @@ export default function AuthPage() {
             </button>
           </form>
 
-          <div className="mt-5 border-t border-[#EDF2ED] pt-4">
-            <p className="mb-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-[#777F77]">
+          <div className="mt-5 border-t border-[#DFD4C7] pt-4">
+            <p className="mb-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-[#77736B]">
               <Sparkles className="h-3.5 w-3.5 text-[#668875]" /> {t.quickDemo}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
@@ -384,7 +384,7 @@ export default function AuthPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => handleDemo('shopkeeper')}
-                className="rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] px-3 py-2 text-xs font-semibold text-[#202820] hover:border-[#668875] hover:bg-white"
+                className="rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-3 py-2 text-xs font-semibold text-[#292820] hover:bg-[#EAE0D4]"
               >
                 {t.demoShop}
               </button>
@@ -392,7 +392,7 @@ export default function AuthPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => handleDemo('field_worker')}
-                className="rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] px-3 py-2 text-xs font-semibold text-[#202820] hover:border-[#668875] hover:bg-white"
+                className="rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-3 py-2 text-xs font-semibold text-[#292820] hover:bg-[#EAE0D4]"
               >
                 {t.demoField}
               </button>

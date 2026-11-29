@@ -120,26 +120,26 @@ export default function WorkspacePreviewCard({
 
   return (
     <div className="vf-card overflow-hidden">
-      {/* Light Sage Top Chrome */}
-      <div className="flex items-center justify-between border-b border-[#E5E8E2] bg-[#F7F8F5] px-4 py-3">
+      {/* Warm Taupe Top Chrome */}
+      <div className="flex items-center justify-between border-b border-[#DFD4C7] bg-[#EAE0D4] px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#294B38]" />
-            <span className="truncate text-sm font-bold tracking-tight text-[#202820]">
+            <span className="truncate text-sm font-bold tracking-tight text-[#292820]">
               {displayName}
             </span>
           </div>
-          <p className="mt-0.5 truncate text-[11px] text-[#777F77]">
+          <p className="mt-0.5 truncate text-[11px] text-[#77736B]">
             {subCategory} • {staffType === 'owner' ? 'Owner View' : 'Staff View'} • {language}
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-[#DCE9DD] bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#294B38]">
+        <span className="shrink-0 rounded-full border border-[#B7A394] bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#294B38]">
           Live Preview
         </span>
       </div>
 
       <div className="space-y-4 p-4 sm:p-5">
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] px-3.5 py-2.5">
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-3.5 py-2.5">
           <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#294B38] text-white">
             <Mic className="h-3.5 w-3.5" />
           </span>
@@ -147,7 +147,7 @@ export default function WorkspacePreviewCard({
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#668875]">
               Try speaking once inside
             </div>
-            <p className="mt-0.5 text-xs font-medium text-[#202820]">
+            <p className="mt-0.5 text-xs font-medium text-[#292820]">
               &ldquo;{trade.sampleVoice}&rdquo;
             </p>
           </div>
@@ -157,10 +157,10 @@ export default function WorkspacePreviewCard({
           {metricsToRender.map((metric) => (
             <div
               key={metric.label}
-              className="rounded-xl border border-[#E3EBE3] bg-[#F4F7F2]/65 p-3"
+              className="rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3"
             >
-              <div className="text-[11px] font-medium text-[#777F77]">{metric.label}</div>
-              <div className="mt-1 text-base font-extrabold tracking-tight text-[#202820]">
+              <div className="text-[11px] font-medium text-[#77736B]">{metric.label}</div>
+              <div className="mt-1 text-base font-extrabold tracking-tight text-[#292820]">
                 {metric.value}
               </div>
               <div className="mt-0.5 text-[10px] font-semibold text-[#294B38]">{metric.hint}</div>
@@ -168,20 +168,20 @@ export default function WorkspacePreviewCard({
           ))}
         </div>
 
-        <div className="rounded-xl border border-[#E3EBE3] bg-white p-3.5">
+        <div className="rounded-xl border border-[#DFD4C7] bg-white p-3.5">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#202820]">{trade.activityTitle}</span>
-            <span className="text-[10px] font-semibold text-[#777F77]">Sample entries</span>
+            <span className="text-xs font-bold text-[#292820]">{trade.activityTitle}</span>
+            <span className="text-[10px] font-semibold text-[#77736B]">Sample entries</span>
           </div>
           <div className="space-y-2">
             {trade.activityRows.map((row) => (
               <div
                 key={row.title}
-                className="flex items-center justify-between gap-3 rounded-lg bg-[#F4F7F2] px-3 py-2"
+                className="flex items-center justify-between gap-3 rounded-lg bg-[#F5F1EA] px-3 py-2"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-semibold text-[#202820]">{row.title}</div>
-                  <div className="truncate text-[11px] text-[#777F77]">{row.meta}</div>
+                  <div className="truncate text-xs font-semibold text-[#292820]">{row.title}</div>
+                  <div className="truncate text-[11px] text-[#77736B]">{row.meta}</div>
                 </div>
                 <span className="shrink-0 text-xs font-bold text-[#294B38]">{row.amount}</span>
               </div>
@@ -191,7 +191,7 @@ export default function WorkspacePreviewCard({
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#202820]">
+            <span className="text-xs font-bold text-[#292820]">
               Active Workspace Tools ({activeModuleObjects.length})
             </span>
             {activeModuleObjects.length === 0 && (
@@ -204,7 +204,7 @@ export default function WorkspacePreviewCard({
               return (
                 <span
                   key={m.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE9DD] bg-[#F4F7F2] px-2.5 py-1 text-[11px] font-semibold text-[#294B38]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#B7A394] bg-[#F5F1EA] px-2.5 py-1 text-[11px] font-semibold text-[#294B38]"
                 >
                   <Icon className="h-3 w-3 text-[#668875]" />
                   {m.label}

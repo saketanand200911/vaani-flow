@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion';
 
 function usePrefersReducedOrCoarse() {
   const [simple, setSimple] = useState(false);
@@ -29,8 +29,8 @@ interface InteractiveTiltCardProps {
 }
 
 /**
- * Interactive 3D tilt card with subtle pointer-driven perspective, soft shadow lift,
- * and gentle press feedback on touch devices.
+ * Interactive 3D tilt card with pointer-driven perspective, soft shadow lift,
+ * subtle champagne/sage hover sheen, and gentle tap feedback on touch devices.
  */
 export function InteractiveTiltCard({
   children,
@@ -43,9 +43,14 @@ export function InteractiveTiltCard({
 
   const px = useMotionValue(0);
   const py = useMotionValue(0);
+  const glareX = useMotionValue(50);
+  const glareY = useMotionValue(50);
+  const [hovered, setHovered] = useState(false);
+
   const springConfig = { stiffness: 220, damping: 24, mass: 0.6 };
   const rotateY = useSpring(useTransform(px, [-0.5, 0.5], [-maxTilt, maxTilt]), springConfig);
   const rotateX = useSpring(useTransform(py, [-0.5, 0.5], [maxTilt, -maxTilt]), springConfig);
+  const sheenBg = useMotionTemplate`radial-gradient(240px circle at ${glareX}% ${glareY}%, rgba(234, 224, 212, 0.38), rgba(220, 233, 221, 0.14) 45%, transparent 72%)`;
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (simpleMode || e.pointerType === 'touch' || !ref.current) return;
@@ -54,11 +59,15 @@ export function InteractiveTiltCard({
     const normY = (e.clientY - rect.top) / rect.height - 0.5;
     px.set(normX);
     py.set(normY);
+    glareX.set((normX + 0.5) * 100);
+    glareY.set((normY + 0.5) * 100);
+    if (!hovered) setHovered(true);
   }
 
   function handlePointerLeave() {
     px.set(0);
     py.set(0);
+    setHovered(false);
   }
 
   return (
@@ -71,9 +80,18 @@ export function InteractiveTiltCard({
       whileHover={simpleMode ? undefined : { y: -4 }}
       whileTap={{ scale: 0.985 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className={`transform-gpu will-change-transform ${className}`}
+      className={`relative transform-gpu will-change-transform ${className}`}
     >
       {children}
+      {!simpleMode && (
+        <motion.span
+          aria-hidden="true"
+          style={{ background: sheenBg }}
+          animate={{ opacity: hovered ? 1 : 0 }}
+          transition={{ duration: 0.2 }}
+          className="pointer-events-none absolute inset-0 rounded-2xl"
+        />
+      )}
     </motion.div>
   );
 }
@@ -84,10 +102,6 @@ interface MagneticButtonProps {
   strength?: number;
 }
 
-/**
- * Wraps interactive CTAs with subtle magnetic pointer attraction on desktop
- * and crisp scale press feedback across all devices.
- */
 export function MagneticWrap({
   children,
   className = '',

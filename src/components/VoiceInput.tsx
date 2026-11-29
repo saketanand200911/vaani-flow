@@ -18,10 +18,10 @@ export function VoiceInput({
   return (
     <div>
       <div className="relative flex items-center">
-        {leftIcon && <div className="pointer-events-none absolute left-3 text-[#777F77]">{leftIcon}</div>}
+        {leftIcon && <div className="pointer-events-none absolute left-3 text-[#77736B]">{leftIcon}</div>}
         <input
           {...props}
-          className={`w-full rounded-xl border border-[#DCE9DD] bg-white py-2.5 pr-10 text-sm text-[#202820] placeholder-[#777F77]/70 focus:border-[#668875] focus:outline-none ${
+          className={`w-full rounded-xl border border-[#B7A394] bg-white py-2.5 pr-10 text-sm text-[#292820] placeholder-[#77736B]/80 focus:border-[#294B38] focus:outline-none ${
             leftIcon ? 'pl-9' : 'pl-3.5'
           } ${className}`}
         />
@@ -32,7 +32,7 @@ export function VoiceInput({
           className={`absolute right-2 rounded-lg p-1.5 transition ${
             listening
               ? 'voice-pulse bg-[#294B38] text-white'
-              : 'text-[#777F77] hover:bg-[#F4F7F2] hover:text-[#294B38]'
+              : 'text-[#77736B] hover:bg-[#F5F1EA] hover:text-[#294B38]'
           }`}
         >
           {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -59,7 +59,7 @@ export function VoiceTextarea({
       <div className="relative">
         <textarea
           {...props}
-          className={`w-full rounded-xl border border-[#DCE9DD] bg-white px-3.5 py-2.5 pr-10 text-sm text-[#202820] placeholder-[#777F77]/70 focus:border-[#668875] focus:outline-none ${className}`}
+          className={`w-full rounded-xl border border-[#B7A394] bg-white px-3.5 py-2.5 pr-10 text-sm text-[#292820] placeholder-[#77736B]/80 focus:border-[#294B38] focus:outline-none ${className}`}
         />
         <button
           type="button"
@@ -68,7 +68,7 @@ export function VoiceTextarea({
           className={`absolute right-2 top-2 rounded-lg p-1.5 transition ${
             listening
               ? 'voice-pulse bg-[#294B38] text-white'
-              : 'text-[#777F77] hover:bg-[#F4F7F2] hover:text-[#294B38]'
+              : 'text-[#77736B] hover:bg-[#F5F1EA] hover:text-[#294B38]'
           }`}
         >
           {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}

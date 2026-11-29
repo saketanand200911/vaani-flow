@@ -80,31 +80,31 @@ function ModuleOptionCard({
         onClick={() => onToggle(module.id)}
         className={`flex h-full w-full items-start gap-3 rounded-xl border p-3.5 text-left transition duration-200 ${
           active
-            ? 'border-[#294B38] bg-[#F4F7F2] shadow-sm ring-2 ring-[#668875]/25'
-            : 'border-[#E3EBE3] bg-white hover:border-[#668875] hover:shadow-sm'
+            ? 'border-[#294B38] bg-[#DCE9DD]/45 shadow-sm ring-2 ring-[#668875]/25'
+            : 'border-[#B7A394] bg-white hover:border-[#294B38] hover:shadow-sm'
         }`}
       >
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
             active
-              ? 'bg-[#294B38] text-white'
-              : 'bg-[#F4F7F2] text-[#294B38] ring-1 ring-[#DCE9DD]'
+              ? 'bg-[#294B38] text-[#F5F1EA]'
+              : 'bg-[#F5F1EA] text-[#294B38] ring-1 ring-[#DFD4C7]'
           }`}
         >
           <Icon className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-bold text-[#202820]">{module.label}</span>
+            <span className="text-sm font-bold text-[#292820]">{module.label}</span>
             <span
               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                active ? 'bg-[#294B38] text-white' : 'border border-[#DCE9DD] bg-white'
+                active ? 'bg-[#294B38] text-white' : 'border border-[#B7A394] bg-[#F5F1EA]'
               }`}
             >
               {active && <Check className="h-3 w-3" />}
             </span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-[#777F77]">{module.description}</p>
+          <p className="mt-1 text-xs leading-relaxed text-[#77736B]">{module.description}</p>
         </div>
       </button>
     </InteractiveTiltCard>
@@ -216,17 +216,17 @@ export default function OnboardingPage() {
         : 'idle';
 
   return (
-    <div className="min-h-screen bg-white text-[#202820]">
-      {/* Pure White Top Bar */}
-      <header className="border-b border-[#E5E8E2] bg-white">
+    <div className="min-h-screen text-[#292820]">
+      {/* Espresso Top Bar */}
+      <header className="relative z-20 border-b border-[#514033] bg-[#382820] text-[#F5F1EA]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <VaaniLogo size={32} />
             <div>
-              <span className="text-base font-extrabold tracking-tight text-[#202820]">
+              <span className="text-base font-extrabold tracking-tight text-white">
                 VaaniFlow
               </span>
-              <span className="ml-2 hidden rounded-full bg-[#F7F8F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#294B38] sm:inline-block">
+              <span className="ml-2 hidden rounded-full border border-[#668875]/40 bg-[#514033] px-2.5 py-0.5 text-[11px] font-semibold text-[#DCE9DD] sm:inline-block">
                 Workspace Setup
               </span>
             </div>
@@ -247,19 +247,19 @@ export default function OnboardingPage() {
                   onClick={() => setStep(s.id)}
                   className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:flex-initial ${
                     isActive
-                      ? 'border border-[#252923] bg-[#294B38] text-white'
+                      ? 'border border-[#668875]/60 bg-[#294B38] text-white shadow-sm'
                       : isCompleted
-                        ? 'bg-[#DCE9DD]/75 text-[#294B38] hover:bg-[#DCE9DD]'
-                        : 'bg-[#F7F8F5] text-[#777F77] hover:text-[#202820]'
+                        ? 'bg-[#294B38]/60 text-[#DCE9DD] hover:bg-[#294B38]'
+                        : 'bg-[#514033] text-[#EAE0D4]/85 hover:bg-[#5D4A3B] hover:text-white'
                   }`}
                 >
                   <span
                     className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-white text-[#294B38]'
+                        ? 'bg-[#F5F1EA] text-[#294B38]'
                         : isCompleted
-                          ? 'bg-[#294B38] text-white'
-                          : 'bg-white text-[#777F77]'
+                          ? 'bg-[#668875] text-white'
+                          : 'bg-[#382820] text-[#EAE0D4]'
                     }`}
                   >
                     {isCompleted ? <Check className="h-2.5 w-2.5" /> : s.id}
@@ -271,7 +271,7 @@ export default function OnboardingPage() {
           </nav>
 
           <div className="order-2 flex items-center gap-2.5 sm:order-3">
-            <span className="text-xs font-semibold text-[#777F77]">Step {step} of 3</span>
+            <span className="text-xs font-semibold text-[#EAE0D4]/85">Step {step} of 3</span>
             <button
               type="button"
               onClick={() =>
@@ -279,7 +279,7 @@ export default function OnboardingPage() {
                   'Namaste! Describe your shop or trade, and VaaniFlow will configure your workspace.',
                 )
               }
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#252923] bg-white px-3 py-1.5 text-xs font-semibold text-[#294B38] transition hover:bg-[#F7F8F5]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#B7A394]/45 bg-[#514033] px-3 py-1.5 text-xs font-semibold text-[#F5F1EA] transition hover:bg-[#5D4A3B]"
             >
               <Volume2 className="h-3.5 w-3.5 text-[#668875]" />
               <span className="hidden sm:inline">Listen</span>
@@ -288,8 +288,8 @@ export default function OnboardingPage() {
         </div>
       </header>
 
-      {/* Pure White + Subtle Secondary Surface Hero */}
-      <section className="border-b border-[#E5E8E2] bg-[#F7F8F5] px-4 pb-10 pt-8 sm:px-6 sm:pb-12 sm:pt-10">
+      {/* Warm Ivory + Linen Tonal Hero */}
+      <section className="relative z-10 border-b border-[#B7A394]/50 bg-[#EAE0D4]/45 px-4 pb-10 pt-8 sm:px-6 sm:pb-12 sm:pt-10">
         <div className="mx-auto max-w-4xl">
           <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-7 sm:text-left">
             <VoiceSignatureOrb
@@ -300,14 +300,14 @@ export default function OnboardingPage() {
             />
 
             <div className="flex-1">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#DCE9DD] bg-white px-3 py-1 text-xs font-semibold text-[#294B38]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#B7A394] bg-white px-3 py-1 text-xs font-semibold text-[#294B38]">
                 <span className="h-2 w-2 rounded-full bg-[#668875]" />
                 Voice-First Onboarding Studio
               </div>
-              <h1 className="vf-page-title mt-3 font-extrabold text-[#202820]">
+              <h1 className="vf-page-title mt-3 font-extrabold text-[#292820]">
                 Build your business workspace by voice.
               </h1>
-              <p className="mt-2 text-sm text-[#777F77] sm:text-base">
+              <p className="mt-2 text-sm text-[#77736B] sm:text-base">
                 Namaste {user?.name || 'there'} — speak naturally in {language}, or customize step by step below.
               </p>
             </div>
@@ -318,7 +318,7 @@ export default function OnboardingPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="describe-business-input"
-                className="flex items-center gap-2 text-sm font-bold text-[#202820]"
+                className="flex items-center gap-2 text-sm font-bold text-[#292820]"
               >
                 <Sparkles className="h-4 w-4 text-[#668875]" />
                 Describe your business
@@ -326,7 +326,7 @@ export default function OnboardingPage() {
 
               <span
                 aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE9DD] bg-[#F4F7F2] px-2.5 py-0.5 text-xs font-semibold text-[#294B38]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#B7A394]/70 bg-[#F5F1EA] px-2.5 py-0.5 text-xs font-semibold text-[#294B38]"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#668875]" />
                 {listening
@@ -364,14 +364,14 @@ export default function OnboardingPage() {
                   }
                 }}
                 placeholder="e.g. I run a kirana store, need fast billing and udhaar tracking"
-                className="flex-1 rounded-xl border border-[#DCE9DD] bg-[#F4F7F2]/60 px-4 py-3 text-sm text-[#202820] placeholder-[#777F77] focus:border-[#668875] focus:bg-white focus:outline-none"
+                className="flex-1 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-4 py-3 text-sm text-[#292820] placeholder-[#77736B] focus:border-[#294B38] focus:bg-white focus:outline-none"
               />
 
               <button
                 type="button"
                 disabled={analyzing || !voiceInput.trim()}
                 onClick={() => analyzeVoiceSetup(voiceInput)}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#DCE9DD] bg-[#DCE9DD]/75 px-4 py-3 text-sm font-bold text-[#294B38] transition hover:bg-[#DCE9DD] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#B7A394] bg-[#DCE9DD] px-4 py-3 text-sm font-bold text-[#294B38] transition hover:bg-[#C9DEC9] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {analyzing ? (
                   <>
@@ -385,7 +385,7 @@ export default function OnboardingPage() {
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#777F77]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#77736B]">
                 Try example:
               </span>
               {EXAMPLE_PROMPTS.map((example) => (
@@ -397,7 +397,7 @@ export default function OnboardingPage() {
                     setVoiceInput(example);
                     analyzeVoiceSetup(example);
                   }}
-                  className="rounded-lg border border-[#E3EBE3] bg-[#F4F7F2] px-2.5 py-1 text-left text-xs font-medium text-[#202820] transition hover:border-[#668875] hover:bg-white disabled:opacity-50"
+                  className="rounded-lg border border-[#DFD4C7] bg-[#F5F1EA] px-2.5 py-1 text-left text-xs font-medium text-[#292820] transition hover:border-[#294B38] hover:bg-white disabled:opacity-50"
                 >
                   &ldquo;{example}&rdquo;
                 </button>
@@ -405,13 +405,13 @@ export default function OnboardingPage() {
             </div>
 
             {micError && (
-              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+              <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
                 {micError}
               </p>
             )}
 
             {aiFeedback && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] px-3.5 py-2 text-xs font-medium text-[#294B38]">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#668875]/45 bg-[#DCE9DD]/45 px-3.5 py-2 text-xs font-medium text-[#294B38]">
                 <span>{aiFeedback}</span>
                 {step !== 3 && (
                   <button
@@ -428,28 +428,28 @@ export default function OnboardingPage() {
         </div>
       </section>
 
-      {/* Pure White Guided Studio Body */}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      {/* Warm Ivory Guided Studio Body */}
+      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         {step < 3 ? (
           <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
             <div className="lg:col-span-7">
               <div className="vf-card p-5 sm:p-7">
                 {step === 1 && (
                   <div className="space-y-6">
-                    <div className="border-b border-[#EDF2ED] pb-4">
+                    <div className="border-b border-[#DFD4C7] pb-4">
                       <span className="text-xs font-bold uppercase tracking-wider text-[#668875]">
                         Step 1 of 3
                       </span>
-                      <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#202820]">
+                      <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#292820]">
                         Tell us about your business
                       </h2>
-                      <p className="mt-1 text-sm text-[#777F77]">
+                      <p className="mt-1 text-sm text-[#77736B]">
                         Pick your role and trade to tailor your bills, ledger, and voice commands.
                       </p>
                     </div>
 
                     <div>
-                      <label className="mb-2.5 block text-sm font-bold text-[#202820]">
+                      <label className="mb-2.5 block text-sm font-bold text-[#292820]">
                         Business Type
                       </label>
                       <div className="grid gap-3 sm:grid-cols-3">
@@ -463,16 +463,16 @@ export default function OnboardingPage() {
                                 onClick={() => handleRoleSelect(r)}
                                 className={`h-full w-full rounded-xl border p-4 text-left transition ${
                                   selected
-                                    ? 'border-[#294B38] bg-[#F4F7F2] shadow-sm ring-2 ring-[#668875]/25'
-                                    : 'border-[#E3EBE3] bg-white hover:border-[#668875] hover:shadow-sm'
+                                    ? 'border-[#294B38] bg-[#DCE9DD]/45 shadow-sm ring-2 ring-[#668875]/25'
+                                    : 'border-[#B7A394] bg-white hover:border-[#294B38] hover:shadow-sm'
                                 }`}
                               >
                                 <div className="flex items-center justify-between">
                                   <span
                                     className={`flex h-9 w-9 items-center justify-center rounded-lg ${
                                       selected
-                                        ? 'bg-[#294B38] text-white'
-                                        : 'bg-[#F4F7F2] text-[#294B38] ring-1 ring-[#DCE9DD]'
+                                        ? 'bg-[#294B38] text-[#F5F1EA]'
+                                        : 'bg-[#F5F1EA] text-[#294B38] ring-1 ring-[#DFD4C7]'
                                     }`}
                                   >
                                     <Icon className="h-4 w-4" />
@@ -483,10 +483,10 @@ export default function OnboardingPage() {
                                     </span>
                                   )}
                                 </div>
-                                <div className="mt-3 text-sm font-bold text-[#202820]">
+                                <div className="mt-3 text-sm font-bold text-[#292820]">
                                   {TRADE_PRESETS[r].label}
                                 </div>
-                                <div className="mt-1 text-xs leading-relaxed text-[#777F77]">
+                                <div className="mt-1 text-xs leading-relaxed text-[#77736B]">
                                   {ROLE_META[r].tagline}
                                 </div>
                               </button>
@@ -497,7 +497,7 @@ export default function OnboardingPage() {
                     </div>
 
                     <div>
-                      <label className="mb-2.5 block text-sm font-bold text-[#202820]">
+                      <label className="mb-2.5 block text-sm font-bold text-[#292820]">
                         Specific Trade
                       </label>
                       <div className="flex flex-wrap gap-2">
@@ -511,7 +511,7 @@ export default function OnboardingPage() {
                               className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                                 active
                                   ? 'border-[#294B38] bg-[#294B38] text-white shadow-sm'
-                                  : 'border-[#DCE9DD] bg-[#F4F7F2] text-[#202820] hover:border-[#668875] hover:bg-white'
+                                  : 'border-[#DFD4C7] bg-[#F5F1EA] text-[#292820] hover:border-[#294B38] hover:bg-white'
                               }`}
                             >
                               {sub}
@@ -525,10 +525,10 @@ export default function OnboardingPage() {
                       <div className="sm:col-span-2">
                         <label
                           htmlFor="business-name-input"
-                          className="mb-1.5 block text-sm font-bold text-[#202820]"
+                          className="mb-1.5 block text-sm font-bold text-[#292820]"
                         >
                           Business / Worker Name{' '}
-                          <span className="font-normal text-[#777F77]">(shown on invoices)</span>
+                          <span className="font-normal text-[#77736B]">(shown on invoices)</span>
                         </label>
                         <VoiceInput
                           id="business-name-input"
@@ -543,7 +543,7 @@ export default function OnboardingPage() {
                       <div>
                         <label
                           htmlFor="staff-type-select"
-                          className="mb-1.5 block text-sm font-bold text-[#202820]"
+                          className="mb-1.5 block text-sm font-bold text-[#292820]"
                         >
                           Account Role
                         </label>
@@ -551,7 +551,7 @@ export default function OnboardingPage() {
                           id="staff-type-select"
                           value={staffType}
                           onChange={(e) => setStaffType(e.target.value as StaffType)}
-                          className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#202820] focus:border-[#668875] focus:outline-none"
+                          className="w-full rounded-xl border border-[#B7A394] bg-white px-3.5 py-2.5 text-sm font-medium text-[#292820] focus:border-[#294B38] focus:outline-none"
                         >
                           <option value="owner">Business Owner</option>
                           <option value="staff">Staff / Field Worker</option>
@@ -561,7 +561,7 @@ export default function OnboardingPage() {
                       <div>
                         <label
                           htmlFor="language-select"
-                          className="mb-1.5 block text-sm font-bold text-[#202820]"
+                          className="mb-1.5 block text-sm font-bold text-[#292820]"
                         >
                           Preferred Voice Language
                         </label>
@@ -569,7 +569,7 @@ export default function OnboardingPage() {
                           id="language-select"
                           value={language}
                           onChange={(e) => handleLanguageChange(e.target.value as SupportedLanguage)}
-                          className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3.5 py-2.5 text-sm font-medium text-[#202820] focus:border-[#668875] focus:outline-none"
+                          className="w-full rounded-xl border border-[#B7A394] bg-white px-3.5 py-2.5 text-sm font-medium text-[#292820] focus:border-[#294B38] focus:outline-none"
                         >
                           {SUPPORTED_LANGUAGES.map((lang) => (
                             <option key={lang} value={lang}>
@@ -580,7 +580,7 @@ export default function OnboardingPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end border-t border-[#EDF2ED] pt-5">
+                    <div className="flex items-center justify-end border-t border-[#DFD4C7] pt-5">
                       <button
                         type="button"
                         onClick={() => setStep(2)}
@@ -594,24 +594,24 @@ export default function OnboardingPage() {
 
                 {step === 2 && (
                   <div className="space-y-6">
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDF2ED] pb-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#DFD4C7] pb-4">
                       <div>
                         <span className="text-xs font-bold uppercase tracking-wider text-[#668875]">
                           Step 2 of 3
                         </span>
-                        <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#202820]">
+                        <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#292820]">
                           Choose your tools
                         </h2>
-                        <p className="mt-1 text-sm text-[#777F77]">
+                        <p className="mt-1 text-sm text-[#77736B]">
                           Recommended modules are pre-selected for{' '}
-                          <span className="font-semibold text-[#202820]">{subCategory}</span>.
+                          <span className="font-semibold text-[#292820]">{subCategory}</span>.
                         </p>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => setModules(TRADE_PRESETS[role].defaultModules)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE9DD] bg-[#F4F7F2] px-3 py-1.5 text-xs font-semibold text-[#294B38] transition hover:bg-white"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#B7A394] bg-[#F5F1EA] px-3 py-1.5 text-xs font-semibold text-[#294B38] transition hover:bg-white"
                       >
                         <RotateCcw className="h-3.5 w-3.5" /> Reset Recommended
                       </button>
@@ -619,7 +619,7 @@ export default function OnboardingPage() {
 
                     <div>
                       <div className="mb-2.5 flex items-center gap-2">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-[#202820]">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[#292820]">
                           Recommended for {TRADE_PRESETS[role].label}
                         </h3>
                         <span className="rounded-full bg-[#DCE9DD] px-2 py-0.5 text-[10px] font-bold text-[#294B38]">
@@ -639,7 +639,7 @@ export default function OnboardingPage() {
                     </div>
 
                     <div>
-                      <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#777F77]">
+                      <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#77736B]">
                         Optional Add-ons
                       </h3>
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -654,11 +654,11 @@ export default function OnboardingPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-col-reverse gap-3 border-t border-[#EDF2ED] pt-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col-reverse gap-3 border-t border-[#DFD4C7] pt-5 sm:flex-row sm:items-center sm:justify-between">
                       <button
                         type="button"
                         onClick={() => setStep(1)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] px-4 py-3 text-sm font-semibold text-[#202820] transition hover:bg-white"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-4 py-3 text-sm font-semibold text-[#292820] transition hover:bg-white"
                       >
                         <ArrowLeft className="h-4 w-4" /> Back
                       </button>
@@ -679,7 +679,7 @@ export default function OnboardingPage() {
 
             <aside className="lg:sticky lg:top-6 lg:col-span-5">
               <div className="mb-2.5 flex items-center justify-between px-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#777F77]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#77736B]">
                   Workspace Preview
                 </span>
                 <span className="text-xs font-medium text-[#668875]">Updates live</span>
@@ -701,38 +701,38 @@ export default function OnboardingPage() {
                 <span className="text-xs font-bold uppercase tracking-wider text-[#668875]">
                   Step 3 of 3
                 </span>
-                <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#202820]">
+                <h2 className="mt-1 text-xl font-extrabold tracking-tight text-[#292820]">
                   Preview your workspace
                 </h2>
-                <p className="mt-1 text-sm text-[#777F77]">
+                <p className="mt-1 text-sm text-[#77736B]">
                   Everything is tuned for your trade. You can always adjust tools or language later in Settings.
                 </p>
 
-                <dl className="mt-6 space-y-3 rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] p-4 text-sm">
+                <dl className="mt-6 space-y-3 rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-[#777F77]">Business Name</dt>
-                    <dd className="font-bold text-[#202820]">
+                    <dt className="text-[#77736B]">Business Name</dt>
+                    <dd className="font-bold text-[#292820]">
                       {businessName.trim() || `${TRADE_PRESETS[role].label} Workspace`}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-[#DCE9DD] pt-2.5">
-                    <dt className="text-[#777F77]">Role &amp; Trade</dt>
-                    <dd className="font-bold text-[#202820]">
+                  <div className="flex items-center justify-between gap-2 border-t border-[#DFD4C7] pt-2.5">
+                    <dt className="text-[#77736B]">Role &amp; Trade</dt>
+                    <dd className="font-bold text-[#292820]">
                       {TRADE_PRESETS[role].label} • {subCategory}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-[#DCE9DD] pt-2.5">
-                    <dt className="text-[#777F77]">Voice Language</dt>
-                    <dd className="font-bold text-[#202820]">{language}</dd>
+                  <div className="flex items-center justify-between gap-2 border-t border-[#DFD4C7] pt-2.5">
+                    <dt className="text-[#77736B]">Voice Language</dt>
+                    <dd className="font-bold text-[#292820]">{language}</dd>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-[#DCE9DD] pt-2.5">
-                    <dt className="text-[#777F77]">Account View</dt>
-                    <dd className="font-bold text-[#202820]">
+                  <div className="flex items-center justify-between gap-2 border-t border-[#DFD4C7] pt-2.5">
+                    <dt className="text-[#77736B]">Account View</dt>
+                    <dd className="font-bold text-[#292820]">
                       {staffType === 'owner' ? 'Business Owner' : 'Staff / Worker'}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-[#DCE9DD] pt-2.5">
-                    <dt className="text-[#777F77]">Selected Tools</dt>
+                  <div className="flex items-center justify-between gap-2 border-t border-[#DFD4C7] pt-2.5">
+                    <dt className="text-[#77736B]">Selected Tools</dt>
                     <dd className="font-bold text-[#294B38]">{modules.length} active</dd>
                   </div>
                 </dl>
@@ -745,7 +745,7 @@ export default function OnboardingPage() {
                   >
                     Edit business details
                   </button>
-                  <span className="text-[#DCE9DD]">•</span>
+                  <span className="text-[#B7A394]">•</span>
                   <button
                     type="button"
                     onClick={() => setStep(2)}
@@ -761,7 +761,7 @@ export default function OnboardingPage() {
                   </p>
                 )}
 
-                <div className="mt-6 space-y-2.5 border-t border-[#EDF2ED] pt-5">
+                <div className="mt-6 space-y-2.5 border-t border-[#DFD4C7] pt-5">
                   <button
                     type="button"
                     disabled={saving || modules.length === 0}
@@ -783,7 +783,7 @@ export default function OnboardingPage() {
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] py-2.5 text-sm font-semibold text-[#202820] transition hover:bg-white"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#B7A394] bg-[#F5F1EA] py-2.5 text-sm font-semibold text-[#292820] transition hover:bg-white"
                   >
                     <ArrowLeft className="h-4 w-4" /> Back to Tools
                   </button>

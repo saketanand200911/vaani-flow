@@ -91,7 +91,7 @@ export default function InventoryPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <h1 className="vf-page-title font-extrabold text-[#202820]">{t.inventory}</h1>
+        <h1 className="vf-page-title font-extrabold text-[#292820]">{t.inventory}</h1>
 
         <VoiceCommandBar role={user.role} language={voiceLang} showOrb onExecuted={() => loadInventory()} />
 
@@ -113,7 +113,7 @@ export default function InventoryPage() {
         />
 
         <div className="vf-card p-4 sm:p-5">
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#202820]">
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#292820]">
             <Search className="h-4 w-4 text-[#668875]" /> Quick-Add from Indian Grocery Catalog (4,512 Products)
           </h2>
           <VoiceInput
@@ -128,11 +128,11 @@ export default function InventoryPage() {
               {catalogHits.map((hit, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between rounded-xl border border-[#E3EBE3] bg-[#F4F7F2] px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-3 py-2 text-xs"
                 >
                   <div>
-                    <div className="font-bold text-[#202820]">{hit.name}</div>
-                    <div className="text-[#777F77]">
+                    <div className="font-bold text-[#292820]">{hit.name}</div>
+                    <div className="text-[#77736B]">
                       {hit.brand} • {hit.category} • MRP ₹{hit.priceInr}
                     </div>
                   </div>
@@ -165,12 +165,12 @@ export default function InventoryPage() {
               placeholder="Qty"
               value={stock}
               onChange={(e) => setStock(e.target.value)}
-              className="rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+              className="rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
             />
             <select
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
-              className="rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+              className="rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
             >
               <option value="kg">kg</option>
               <option value="pcs">pcs</option>
@@ -182,7 +182,7 @@ export default function InventoryPage() {
               placeholder="Sell Price (₹)"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              className="rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+              className="rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
             />
             <button
               type="submit"
@@ -196,13 +196,13 @@ export default function InventoryPage() {
             {inventory.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between rounded-xl border border-[#EDF2ED] bg-[#F4F7F2]/75 px-4 py-3 text-sm"
+                className="flex items-center justify-between rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-4 py-3 text-sm"
               >
                 <div className="flex items-center gap-3">
                   <Package className="h-4 w-4 text-[#294B38]" />
                   <div>
-                    <div className="font-bold text-[#202820]">{item.name}</div>
-                    <div className="text-xs text-[#777F77]">
+                    <div className="font-bold text-[#292820]">{item.name}</div>
+                    <div className="text-xs text-[#77736B]">
                       Sell: ₹{item.sellPrice}/{item.unit} • Cost: ₹{item.costPrice}/{item.unit}
                     </div>
                   </div>

@@ -40,7 +40,7 @@ export default function SitesPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <h1 className="vf-page-title flex items-center gap-2 font-extrabold text-[#202820]">
+        <h1 className="vf-page-title flex items-center gap-2 font-extrabold text-[#292820]">
           <ClipboardList className="h-6 w-6 text-[#294B38]" /> {t.sites}
         </h1>
 
@@ -49,18 +49,18 @@ export default function SitesPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {uniqueSites.map((site) => (
             <div key={site} className="vf-card p-4 sm:p-5">
-              <h2 className="mb-3 font-bold text-[#202820]">{site}</h2>
+              <h2 className="mb-3 font-bold text-[#292820]">{site}</h2>
               <div className="space-y-2">
                 {materials
                   .filter((m) => m.siteName === site)
                   .map((mat) => (
                     <div
                       key={mat.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-2.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-3 py-2.5 text-xs"
                     >
                       <div className="min-w-0">
-                        <span className="font-semibold text-[#202820]">{mat.itemName}</span>
-                        <span className="ml-1.5 text-[#777F77]">
+                        <span className="font-semibold text-[#292820]">{mat.itemName}</span>
+                        <span className="ml-1.5 text-[#77736B]">
                           ({mat.qty} {mat.unit})
                         </span>
                         {mat.dueDate && <span className="ml-2 font-semibold text-[#668875]">{mat.dueDate}</span>}
@@ -73,7 +73,7 @@ export default function SitesPage() {
                             ? 'bg-[#DCE9DD] text-[#294B38]'
                             : mat.status === 'to_order'
                               ? 'bg-amber-100 text-amber-800'
-                              : 'bg-white text-[#294B38] ring-1 ring-[#DCE9DD]'
+                              : 'border border-[#B7A394] bg-white text-[#294B38]'
                         }`}
                       >
                         {mat.status.replace('_', ' ')}

@@ -56,10 +56,10 @@ export default function ProductScanner({ actionLabel, onAddItem }: Props) {
     <div className="vf-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-bold text-[#202820]">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-[#292820]">
             <Camera className="h-4 w-4 text-[#294B38]" /> Scan Product Photo (YOLOv8 + Vision AI)
           </h3>
-          <p className="text-xs text-[#777F77]">
+          <p className="text-xs text-[#77736B]">
             Upload or snap a grocery item photo to auto-detect name &amp; MRP price.
           </p>
         </div>
@@ -81,17 +81,17 @@ export default function ProductScanner({ actionLabel, onAddItem }: Props) {
 
       {results.length > 0 && (
         <div className="mt-4 space-y-2">
-          <div className="text-[11px] font-semibold uppercase text-[#777F77]">
+          <div className="text-[11px] font-semibold uppercase text-[#77736B]">
             Detected via {engine}
           </div>
           {results.map((item, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-between rounded-xl border border-[#DCE9DD] bg-[#F4F7F2] px-3 py-2 text-xs"
+              className="flex items-center justify-between rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-3 py-2 text-xs"
             >
               <div>
-                <div className="font-bold text-[#202820]">{item.name}</div>
-                <div className="text-[#777F77]">
+                <div className="font-bold text-[#292820]">{item.name}</div>
+                <div className="text-[#77736B]">
                   {item.brand ? `${item.brand} • ` : ''}
                   {item.category} • ₹{item.priceInr} + {item.gstPercent ?? 12}% GST (₹
                   {item.gstAmount ?? Math.round(item.priceInr * 0.12 * 100) / 100})

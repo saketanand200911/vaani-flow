@@ -13,12 +13,12 @@ export default function MicControlsBar() {
       <button
         type="button"
         onClick={() => requestMicAccess()}
-        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
           micStatus === 'granted'
-            ? 'bg-[#DCE9DD] text-[#294B38]'
+            ? 'border-[#668875] bg-[#DCE9DD] text-[#294B38]'
             : micStatus === 'denied'
-              ? 'bg-red-50 text-red-700 hover:bg-red-100'
-              : 'bg-[#F4F7F2] text-[#294B38] hover:bg-[#DCE9DD]'
+              ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100'
+              : 'border-[#B7A394] bg-[#FFFFFF] text-[#294B38] hover:bg-[#EAE0D4]'
         }`}
       >
         {micStatus === 'granted' ? (
@@ -34,13 +34,13 @@ export default function MicControlsBar() {
 
       <div
         title="Website Language"
-        className="inline-flex items-center gap-1 rounded-full border border-[#DCE9DD] bg-[#F4F7F2] px-2.5 py-1 text-xs font-semibold text-[#202820]"
+        className="inline-flex items-center gap-1 rounded-full border border-[#B7A394] bg-[#FFFFFF] px-2.5 py-1 text-xs font-semibold text-[#292820]"
       >
         <Languages className="h-3 w-3 text-[#668875]" />
         <select
           value={uiLang}
           onChange={(e) => setUiLang(e.target.value as UiLang)}
-          className="bg-transparent text-xs font-semibold text-[#202820] focus:outline-none"
+          className="bg-transparent text-xs font-semibold text-[#292820] focus:outline-none"
         >
           {UI_LANGUAGES.map((l) => (
             <option key={l.code} value={l.code}>
@@ -52,13 +52,13 @@ export default function MicControlsBar() {
 
       <div
         title="Voice Assistant Language"
-        className="inline-flex items-center gap-1 rounded-full border border-[#DCE9DD] bg-[#F4F7F2] px-2.5 py-1 text-xs font-semibold text-[#202820]"
+        className="inline-flex items-center gap-1 rounded-full border border-[#B7A394] bg-[#FFFFFF] px-2.5 py-1 text-xs font-semibold text-[#292820]"
       >
         <Volume2 className="h-3 w-3 text-[#294B38]" />
         <select
           value={voiceLang}
           onChange={(e) => setVoiceLang(e.target.value as SupportedLanguage)}
-          className="bg-transparent text-xs font-semibold text-[#202820] focus:outline-none"
+          className="bg-transparent text-xs font-semibold text-[#292820] focus:outline-none"
         >
           {SUPPORTED_LANGUAGES.map((lang) => (
             <option key={lang} value={lang}>

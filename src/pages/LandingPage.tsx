@@ -233,26 +233,26 @@ export default function LandingPage() {
   }
 
   return (
-    <div ref={rootRef} className="min-h-screen bg-white text-[#202820]">
-      {/* Minimal Pure White Navigation */}
-      <header className="sticky top-0 z-40 border-b border-[#E5E8E2] bg-white/95 backdrop-blur-sm">
+    <div ref={rootRef} className="min-h-screen bg-[#F5F1EA] text-[#292820]">
+      {/* Espresso-accented Navigation */}
+      <header className="sticky top-0 z-40 border-b border-[#514033] bg-[#382820] text-[#F5F1EA]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <a href="#home" className="flex items-center gap-2.5">
             <VaaniLogo size={32} />
-            <span className="text-lg font-extrabold tracking-tight text-[#202820]">VaaniFlow</span>
+            <span className="text-lg font-extrabold tracking-tight text-[#FFFFFF]">VaaniFlow</span>
           </a>
 
-          <nav className="hidden items-center gap-8 text-sm font-medium text-[#777F77] md:flex">
-            <a href="#home" className="transition-colors hover:text-[#294B38]">
+          <nav className="hidden items-center gap-8 text-sm font-medium text-[#EAE0D4] md:flex">
+            <a href="#home" className="transition-colors hover:text-[#FFFFFF]">
               Home
             </a>
-            <a href="#features" className="transition-colors hover:text-[#294B38]">
+            <a href="#features" className="transition-colors hover:text-[#FFFFFF]">
               Features
             </a>
-            <a href="#how-it-works" className="transition-colors hover:text-[#294B38]">
+            <a href="#how-it-works" className="transition-colors hover:text-[#FFFFFF]">
               How It Works
             </a>
-            <a href="#businesses" className="transition-colors hover:text-[#294B38]">
+            <a href="#businesses" className="transition-colors hover:text-[#FFFFFF]">
               Businesses
             </a>
           </nav>
@@ -260,14 +260,14 @@ export default function LandingPage() {
           <div className="hidden items-center gap-3 md:flex">
             <Link
               to="/auth?mode=login"
-              className="rounded-xl px-3.5 py-2 text-sm font-semibold text-[#202820] transition-colors hover:bg-[#F7F8F5]"
+              className="rounded-xl px-3.5 py-2 text-sm font-semibold text-[#EAE0D4] transition-colors hover:bg-[#514033] hover:text-[#FFFFFF]"
             >
               Sign In
             </Link>
             <MagneticWrap strength={4}>
               <Link
                 to="/auth?mode=register"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#294B38] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#203D2D]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#668875]/60 bg-[#294B38] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#203D2D]"
               >
                 Get Started <ArrowRight className="h-4 w-4" />
               </Link>
@@ -278,25 +278,25 @@ export default function LandingPage() {
             type="button"
             aria-label="Toggle navigation menu"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#252923] text-[#202820] hover:bg-[#F7F8F5] md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#B7A394]/60 bg-[#514033] text-[#F5F1EA] hover:bg-[#668875] md:hidden"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-[#E5E8E2] bg-white px-4 py-4 md:hidden">
-            <nav className="grid gap-1.5 text-sm font-semibold text-[#202820]">
-              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#F7F8F5]">
+          <div className="border-t border-[#514033] bg-[#382820] px-4 py-4 md:hidden">
+            <nav className="grid gap-1.5 text-sm font-semibold text-[#EAE0D4]">
+              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#514033] hover:text-white">
                 Home
               </a>
-              <a href="#features" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#F7F8F5]">
+              <a href="#features" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#514033] hover:text-white">
                 Features
               </a>
-              <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#F7F8F5]">
+              <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#514033] hover:text-white">
                 How It Works
               </a>
-              <a href="#businesses" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#F7F8F5]">
+              <a href="#businesses" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#514033] hover:text-white">
                 Businesses
               </a>
               <Link
@@ -311,21 +311,21 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* Pure White Hero with Subtle Interactive 3D Sculpture */}
-      <section id="home" className="relative overflow-hidden bg-white pb-14 pt-8 sm:pb-20 sm:pt-14">
+      {/* Warm Ivory Hero with Interactive 3D Sculpture */}
+      <section id="home" className="relative overflow-hidden bg-[#F5F1EA] pb-14 pt-8 sm:pb-20 sm:pt-14">
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10">
           <div className="relative z-10 min-w-0 lg:col-span-6">
-            <div className="hero-kicker inline-flex items-center gap-2 rounded-full border border-[#DCE9DD] bg-[#F7F8F5] px-3.5 py-1.5 text-xs font-semibold text-[#294B38]">
+            <div className="hero-kicker inline-flex items-center gap-2 rounded-full border border-[#B7A394] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#294B38]">
               <span className="h-2 w-2 rounded-full bg-[#668875]" />
               Voice-First Business OS
             </div>
 
-            <h1 className="vf-hero-title mt-5 font-extrabold text-[#202820]">
+            <h1 className="vf-hero-title mt-5 font-extrabold text-[#292820]">
               <span className="hero-line block">Your Business.</span>
               <span className="hero-line mt-1 block text-[#294B38]">Just a Conversation Away.</span>
             </h1>
 
-            <p className="hero-desc mt-5 max-w-xl text-base leading-relaxed text-[#777F77] sm:text-lg">
+            <p className="hero-desc mt-5 max-w-xl text-base leading-relaxed text-[#77736B] sm:text-lg">
               Manage billing, inventory and business insights through the power of your voice.
             </p>
 
@@ -334,7 +334,7 @@ export default function LandingPage() {
                 <MagneticWrap strength={5}>
                   <Link
                     to="/auth?mode=register"
-                    className="inline-flex min-h-[46px] items-center gap-2.5 rounded-xl bg-[#294B38] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#203D2D]"
+                    className="inline-flex min-h-[46px] items-center gap-2.5 rounded-xl bg-[#294B38] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#203D2D]"
                   >
                     <Mic className="h-4 w-4" />
                     Experience Voice AI
@@ -346,7 +346,7 @@ export default function LandingPage() {
                 <MagneticWrap strength={4}>
                   <a
                     href="#features"
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#252923] bg-white px-6 py-3 text-sm font-bold text-[#202820] transition hover:bg-[#F7F8F5]"
+                    className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#B7A394] bg-white px-6 py-3 text-sm font-bold text-[#292820] transition hover:bg-[#EAE0D4]/60"
                   >
                     Explore Features
                     <ArrowRight className="h-4 w-4 text-[#668875]" />
@@ -355,7 +355,7 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="hero-cta mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#E5E8E2] pt-5 text-xs font-medium text-[#777F77]">
+            <div className="hero-cta mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#DFD4C7] pt-5 text-xs font-medium text-[#77736B]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-[#668875]" /> 10 Regional &amp; Hinglish Languages
               </span>
@@ -372,17 +372,17 @@ export default function LandingPage() {
       </section>
 
       {/* Voice Assistant Showcase */}
-      <section id="voice-studio" className="scroll-section border-y border-[#E5E8E2] bg-[#F7F8F5] py-14 sm:py-20">
+      <section id="voice-studio" className="scroll-section border-y border-[#DFD4C7] bg-[#EAE0D4]/65 py-14 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-5">
               <span className="text-xs font-bold uppercase tracking-widest text-[#668875]">
                 Voice Interface
               </span>
-              <h2 className="vf-section-title mt-2 font-extrabold text-[#202820]">
+              <h2 className="vf-section-title mt-2 font-extrabold text-[#292820]">
                 Speak naturally. Watch your workspace respond.
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#777F77]">
+              <p className="mt-3 text-sm leading-relaxed text-[#77736B]">
                 Tap the microphone orb to test real voice capture, or select a sample command to
                 see how VaaniFlow structures bills, math, and site materials.
               </p>
@@ -395,8 +395,8 @@ export default function LandingPage() {
                     onClick={() => runSampleDemo(idx)}
                     className={`min-h-[38px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                       demoIdx === idx
-                        ? 'border-[#252923] bg-[#294B38] text-white'
-                        : 'border-[#E5E8E2] bg-white text-[#202820] hover:border-[#252923]'
+                        ? 'border-[#294B38] bg-[#294B38] text-white'
+                        : 'border-[#B7A394] bg-white text-[#292820] hover:bg-[#F5F1EA]'
                     }`}
                   >
                     {demo.intent}
@@ -416,14 +416,14 @@ export default function LandingPage() {
                   />
 
                   <div className="min-w-0 flex-1 text-center sm:text-left">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#294B38]">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#DFD4C7] bg-[#F5F1EA] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#294B38]">
                       <span className="h-2 w-2 rounded-full bg-[#668875]" />
                       State: {orbState}
                     </div>
-                    <p className="mt-3 text-base font-bold text-[#202820]">
+                    <p className="mt-3 text-base font-bold text-[#292820]">
                       &ldquo;{spokenText}&rdquo;
                     </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#777F77]">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#77736B]">
                       {activeDemo.summary}
                     </p>
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
@@ -438,7 +438,7 @@ export default function LandingPage() {
                       <button
                         type="button"
                         onClick={() => (speaking ? stopSpeaking() : speakText(activeDemo.summary))}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#252923] bg-white px-4 py-2 text-xs font-semibold text-[#202820] transition hover:bg-[#F7F8F5]"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-4 py-2 text-xs font-semibold text-[#292820] transition hover:bg-[#EAE0D4]"
                       >
                         <Volume2 className="h-3.5 w-3.5 text-[#668875]" />
                         {speaking ? 'Stop Voice' : 'Hear Reply'}
@@ -448,13 +448,13 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 grid gap-2.5 border-t border-[#E5E8E2] pt-4 sm:grid-cols-2">
+                <div className="mt-5 grid gap-2.5 border-t border-[#DFD4C7] pt-4 sm:grid-cols-2">
                   {activeDemo.items.map((item) => (
                     <div
                       key={item.label}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3.5 py-2.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-3.5 py-2.5 text-xs"
                     >
-                      <span className="truncate font-medium text-[#202820]">{item.label}</span>
+                      <span className="truncate font-medium text-[#292820]">{item.label}</span>
                       <span className="shrink-0 font-bold text-[#294B38]">{item.price}</span>
                     </div>
                   ))}
@@ -466,16 +466,16 @@ export default function LandingPage() {
       </section>
 
       {/* Feature Cards */}
-      <section id="features" className="scroll-section bg-white py-14 sm:py-20">
+      <section id="features" className="scroll-section bg-[#F5F1EA] py-14 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
             <span className="text-xs font-bold uppercase tracking-widest text-[#668875]">
               Capabilities
             </span>
-            <h2 className="vf-section-title mt-2 font-extrabold text-[#202820]">
+            <h2 className="vf-section-title mt-2 font-extrabold text-[#292820]">
               Built for hands-free daily operations
             </h2>
-            <p className="mt-3 text-sm text-[#777F77] sm:text-base">
+            <p className="mt-3 text-sm text-[#77736B] sm:text-base">
               Every module listens in plain language and turns spoken context into clean financial records.
             </p>
           </div>
@@ -484,11 +484,11 @@ export default function LandingPage() {
             {CORE_FEATURES.map((feature) => (
               <InteractiveTiltCard key={feature.title} maxTilt={3.5} className="h-full">
                 <div className="vf-card vf-card-interactive group flex h-full flex-col p-6">
-                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] text-[#294B38] transition-transform duration-200 group-hover:scale-105">
+                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] text-[#294B38] transition-transform duration-200 group-hover:scale-105">
                     <feature.icon className="h-5 w-5" />
                   </div>
-                  <h3 className="text-base font-bold tracking-tight text-[#202820]">{feature.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#777F77]">{feature.desc}</p>
+                  <h3 className="text-base font-bold tracking-tight text-[#292820]">{feature.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#77736B]">{feature.desc}</p>
                 </div>
               </InteractiveTiltCard>
             ))}
@@ -497,14 +497,14 @@ export default function LandingPage() {
       </section>
 
       {/* Businesses Section */}
-      <section id="businesses" className="scroll-section border-y border-[#E5E8E2] bg-[#F7F8F5] py-14 sm:py-20">
+      <section id="businesses" className="scroll-section border-y border-[#DFD4C7] bg-[#EAE0D4]/65 py-14 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="text-xs font-bold uppercase tracking-widest text-[#668875]">
                 Businesses
               </span>
-              <h2 className="vf-section-title mt-2 font-extrabold text-[#202820]">
+              <h2 className="vf-section-title mt-2 font-extrabold text-[#292820]">
                 Adapts to every trade automatically
               </h2>
             </div>
@@ -521,15 +521,15 @@ export default function LandingPage() {
               <InteractiveTiltCard key={biz.title} maxTilt={3.5} className="h-full">
                 <div className="vf-card vf-card-interactive flex h-full flex-col p-6">
                   <div className="flex items-center justify-between">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#DCE9DD]/70 text-[#294B38]">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#DCE9DD] text-[#294B38]">
                       <biz.icon className="h-5 w-5" />
                     </div>
-                    <span className="rounded-full border border-[#E5E8E2] bg-[#F7F8F5] px-2.5 py-1 text-[11px] font-semibold text-[#668875]">
+                    <span className="rounded-full border border-[#DFD4C7] bg-[#F5F1EA] px-2.5 py-1 text-[11px] font-semibold text-[#668875]">
                       {biz.tag}
                     </span>
                   </div>
-                  <h3 className="mt-5 text-base font-bold text-[#202820]">{biz.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#777F77]">{biz.desc}</p>
+                  <h3 className="mt-5 text-base font-bold text-[#292820]">{biz.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#77736B]">{biz.desc}</p>
                 </div>
               </InteractiveTiltCard>
             ))}
@@ -538,13 +538,13 @@ export default function LandingPage() {
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="scroll-section bg-white py-14 sm:py-20">
+      <section id="how-it-works" className="scroll-section bg-[#F5F1EA] py-14 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="mx-auto max-w-xl text-center">
             <span className="text-xs font-bold uppercase tracking-widest text-[#668875]">
               How It Works
             </span>
-            <h2 className="vf-section-title mt-2 font-extrabold text-[#202820]">
+            <h2 className="vf-section-title mt-2 font-extrabold text-[#292820]">
               From voice setup to daily clarity in minutes
             </h2>
           </div>
@@ -556,18 +556,18 @@ export default function LandingPage() {
                   <span className="inline-flex rounded-lg bg-[#DCE9DD] px-2.5 py-1 text-xs font-extrabold text-[#294B38]">
                     {item.step}
                   </span>
-                  <h3 className="mt-4 text-base font-bold text-[#202820]">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#777F77]">{item.desc}</p>
+                  <h3 className="mt-4 text-base font-bold text-[#292820]">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#77736B]">{item.desc}</p>
                 </div>
               </InteractiveTiltCard>
             ))}
           </div>
 
-          <div className="vf-card mt-14 bg-[#F7F8F5] p-7 text-center sm:p-11">
-            <h3 className="vf-section-title font-extrabold text-[#202820]">
+          <div className="vf-card mt-14 p-7 text-center sm:p-11">
+            <h3 className="vf-section-title font-extrabold text-[#292820]">
               Ready to run your business by voice?
             </h3>
-            <p className="mx-auto mt-3 max-w-xl text-sm text-[#777F77] sm:text-base">
+            <p className="mx-auto mt-3 max-w-xl text-sm text-[#77736B] sm:text-base">
               Start free with voice-guided onboarding tailored to your shop, warehouse, or field team.
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
@@ -581,7 +581,7 @@ export default function LandingPage() {
               </MagneticWrap>
               <Link
                 to="/auth?mode=demo"
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#252923] bg-white px-6 py-3 text-sm font-bold text-[#202820] transition hover:bg-[#F7F8F5]"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-6 py-3 text-sm font-bold text-[#292820] transition hover:bg-[#EAE0D4]"
               >
                 Explore Live Demo
               </Link>
@@ -590,8 +590,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-[#E5E8E2] bg-white py-7 text-center text-xs font-medium text-[#777F77]">
-        VaaniFlow — Voice-First Business OS • Clean, Minimal &amp; Hands-Free
+      <footer className="border-t border-[#DFD4C7] bg-[#F5F1EA] py-7 text-center text-xs font-medium text-[#77736B]">
+        VaaniFlow — Voice-First Business OS • Warm, Minimal &amp; Hands-Free
       </footer>
 
       <FloatingVoiceOrb hasBottomNav={false} />

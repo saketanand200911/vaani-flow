@@ -35,7 +35,7 @@ export default function KhatabookPage() {
     <AppShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="vf-page-title flex items-center gap-2 font-extrabold text-[#202820]">
+          <h1 className="vf-page-title flex items-center gap-2 font-extrabold text-[#292820]">
             <BookOpen className="h-6 w-6 text-[#294B38]" /> {t.khatabook}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
@@ -44,13 +44,13 @@ export default function KhatabookPage() {
               type="date"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
-              className="min-h-[40px] rounded-xl border border-[#252923] bg-white px-3 py-1.5 text-xs text-[#202820]"
+              className="min-h-[40px] rounded-xl border border-[#B7A394] bg-white px-3 py-1.5 text-xs text-[#292820]"
             />
             {dateFilter && (
               <button
                 type="button"
                 onClick={() => setDateFilter('')}
-                className="min-h-[40px] rounded-xl border border-[#E5E8E2] bg-[#F7F8F5] px-3 py-1.5 text-xs font-semibold text-[#294B38] hover:bg-[#DCE9DD]"
+                className="min-h-[40px] rounded-xl border border-[#B7A394] bg-[#EAE0D4] px-3 py-1.5 text-xs font-semibold text-[#294B38] hover:bg-white"
               >
                 {t.allDates}
               </button>
@@ -60,15 +60,15 @@ export default function KhatabookPage() {
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="vf-card p-4 sm:p-5">
-            <div className="text-xs font-semibold text-[#777F77]">{t.totalSales}</div>
-            <div className="vf-metric-value mt-1.5 font-extrabold text-[#202820]">₹{summary.totalSales}</div>
+            <div className="text-xs font-semibold text-[#77736B]">{t.totalSales}</div>
+            <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.totalSales}</div>
           </div>
           <div className="vf-card p-4 sm:p-5">
-            <div className="text-xs font-semibold text-[#777F77]">{t.pendingUdhaar}</div>
+            <div className="text-xs font-semibold text-[#77736B]">{t.pendingUdhaar}</div>
             <div className="vf-metric-value mt-1.5 font-extrabold text-amber-800">₹{summary.totalUdhaar}</div>
           </div>
           <div className="vf-card p-4 sm:p-5">
-            <div className="text-xs font-semibold text-[#777F77]">{t.netProfit}</div>
+            <div className="text-xs font-semibold text-[#77736B]">{t.netProfit}</div>
             <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">+₹{summary.netProfit}</div>
           </div>
         </div>
@@ -85,18 +85,18 @@ export default function KhatabookPage() {
                   >
                     {k.type}
                   </span>
-                  <span className="font-bold text-[#202820]">{k.customerName || 'Walk-in'}</span>
+                  <span className="font-bold text-[#292820]">{k.customerName || 'Walk-in'}</span>
                 </div>
-                <span className="text-[11px] font-medium text-[#777F77]">{k.date}</span>
+                <span className="text-[11px] font-medium text-[#77736B]">{k.date}</span>
               </div>
-              <p className="text-[#777F77]">
+              <p className="text-[#77736B]">
                 {k.items.length > 0
                   ? k.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')
                   : k.description}
               </p>
-              <div className="flex items-center justify-between border-t border-[#E5E8E2] pt-2.5">
+              <div className="flex items-center justify-between border-t border-[#DFD4C7] pt-2.5">
                 <div>
-                  <span className="text-sm font-extrabold text-[#202820]">₹{k.totalAmount}</span>
+                  <span className="text-sm font-extrabold text-[#292820]">₹{k.totalAmount}</span>
                   <span className="ml-2 font-semibold text-[#294B38]">+₹{k.profitAmount}</span>
                 </div>
                 <button
@@ -114,7 +114,7 @@ export default function KhatabookPage() {
         <div className="vf-card hidden overflow-hidden p-5 md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E8E2] text-[#777F77]">
+              <thead className="border-b border-[#DFD4C7] text-[#77736B]">
                 <tr>
                   <th className="py-2 pr-3">Date</th>
                   <th className="py-2 pr-3">Type</th>
@@ -125,10 +125,10 @@ export default function KhatabookPage() {
                   <th className="py-2 text-right">Invoice</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E8E2]">
+              <tbody className="divide-y divide-[#EAE0D4]">
                 {entries.map((k) => (
-                  <tr key={k.id} className="hover:bg-[#F7F8F5]">
-                    <td className="py-3 pr-3 font-medium text-[#777F77]">{k.date}</td>
+                  <tr key={k.id} className="hover:bg-[#F5F1EA]/70">
+                    <td className="py-3 pr-3 font-medium text-[#77736B]">{k.date}</td>
                     <td className="py-3 pr-3">
                       <span
                         className={`rounded-full px-2 py-0.5 font-bold uppercase ${
@@ -138,19 +138,19 @@ export default function KhatabookPage() {
                         {k.type}
                       </span>
                     </td>
-                    <td className="py-3 pr-3 font-semibold text-[#202820]">{k.customerName}</td>
-                    <td className="py-3 pr-3 text-[#777F77]">
+                    <td className="py-3 pr-3 font-semibold text-[#292820]">{k.customerName}</td>
+                    <td className="py-3 pr-3 text-[#77736B]">
                       {k.items.length > 0
                         ? k.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')
                         : k.description}
                     </td>
-                    <td className="py-3 pr-3 text-right font-bold text-[#202820]">₹{k.totalAmount}</td>
+                    <td className="py-3 pr-3 text-right font-bold text-[#292820]">₹{k.totalAmount}</td>
                     <td className="py-3 pr-3 text-right font-semibold text-[#294B38]">+₹{k.profitAmount}</td>
                     <td className="py-3 text-right">
                       <button
                         type="button"
                         onClick={() => downloadKhataBillPdf(k, user.businessName)}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#F7F8F5] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#DCE9DD]"
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#DFD4C7] bg-[#F5F1EA] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#DCE9DD]"
                       >
                         <FileDown className="h-3.5 w-3.5" /> PDF
                       </button>
