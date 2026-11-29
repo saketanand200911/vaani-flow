@@ -124,14 +124,38 @@ export default function KhatabookPage() {
                 <div>
                   <span className="text-sm font-extrabold text-[#202820]">₹{k.totalAmount}</span>
                   <span className="ml-2 font-semibold text-[#294B38]">+₹{k.profitAmount}</span>
+                  {k.type === 'udhaar' && (
+                    <div className="mt-1 text-[11px] text-[#777F77]">
+                      Paid ₹{Math.min(k.totalAmount, k.paidAmount ?? 0)} · Remaining ₹
+                      {Math.max(0, Math.round((k.totalAmount - (k.paidAmount ?? 0)) * 100) / 100)}
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => downloadKhataBillPdf(k, user.businessName)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#294B38] px-3.5 py-1.5 font-bold text-white hover:bg-[#203D2D]"
-                >
-                  <FileDown className="h-3.5 w-3.5" /> PDF
-                </button>
+                <div className="flex items-center gap-2">
+                  {k.type === 'udhaar' &&
+                    Math.max(0, Math.round((k.totalAmount - (k.paidAmount ?? 0)) * 100) / 100) > 0 && (
+                      <button
+                        type="button"
+                        disabled={savingPaymentId === k.id}
+                        onClick={() =>
+                          void recordPayment(
+                            k,
+                            Math.max(0, Math.round((k.totalAmount - (k.paidAmount ?? 0)) * 100) / 100),
+                          )
+                        }
+                        className="inline-flex min-h-[38px] items-center rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        Mark paid
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    onClick={() => downloadKhataBillPdf(k, user.businessName)}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#294B38] px-3.5 py-1.5 font-bold text-white hover:bg-[#203D2D]"
+                  >
+                    <FileDown className="h-3.5 w-3.5" /> PDF
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -147,42 +171,108 @@ export default function KhatabookPage() {
                   <th className="py-2 pr-3">Customer</th>
                   <th className="py-2 pr-3">Items / Details</th>
                   <th className="py-2 pr-3 text-right">Amount</th>
+                  <th className="py-2 pr-3">Udhaar payment</th>
                   <th className="py-2 pr-3 text-right">Profit</th>
                   <th className="py-2 text-right">Invoice</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E8E2]">
-                {entries.map((k) => (
-                  <tr key={k.id} className="hover:bg-[#F7F8F5]">
-                    <td className="py-3 pr-3 font-medium text-[#777F77]">{k.date}</td>
-                    <td className="py-3 pr-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 font-bold uppercase ${
-                          k.type === 'udhaar' ? 'bg-amber-100 text-amber-800' : 'bg-[#DCE9DD] text-[#294B38]'
-                        }`}
-                      >
-                        {k.type}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3 font-semibold text-[#202820]">{k.customerName}</td>
-                    <td className="py-3 pr-3 text-[#777F77]">
-                      {k.items.length > 0
-                        ? k.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')
-                        : k.description}
-                    </td>
-                    <td className="py-3 pr-3 text-right font-bold text-[#202820]">₹{k.totalAmount}</td>
-                    <td className="py-3 pr-3 text-right font-semibold text-[#294B38]">+₹{k.profitAmount}</td>
-                    <td className="py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => downloadKhataBillPdf(k, user.businessName)}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#F7F8F5] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#DCE9DD]"
-                      >
-                        <FileDown className="h-3.5 w-3.5" /> PDF
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {entries.map((k) => {
+                  const isUdhaar = k.type === 'udhaar';
+                  const paidAmount = Math.min(
+                    k.totalAmount,
+                    Math.max(0, Math.round((k.paidAmount ?? 0) * 100) / 100),
+                  );
+                  const remainingAmount = Math.max(
+                    0,
+                    Math.round((k.totalAmount - paidAmount) * 100) / 100,
+                  );
+
+                  return (
+                    <tr key={k.id} className="hover:bg-[#F7F8F5]">
+                      <td className="py-3 pr-3 font-medium text-[#777F77]">{k.date}</td>
+                      <td className="py-3 pr-3">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-bold uppercase ${
+                            k.type === 'udhaar' ? 'bg-amber-100 text-amber-800' : 'bg-[#DCE9DD] text-[#294B38]'
+                          }`}
+                        >
+                          {k.type}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3 font-semibold text-[#202820]">{k.customerName}</td>
+                      <td className="py-3 pr-3 text-[#777F77]">
+                        {k.items.length > 0
+                          ? k.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')
+                          : k.description}
+                      </td>
+                      <td className="py-3 pr-3 text-right font-bold text-[#202820]">₹{k.totalAmount}</td>
+                      <td className="py-3 pr-3">
+                        {isUdhaar ? (
+                          <div className="min-w-48 space-y-1.5">
+                            <div className="text-[#777F77]">
+                              Paid: ₹{paidAmount} · Remaining: ₹{remainingAmount}
+                            </div>
+                            {remainingAmount > 0 && (
+                              <form
+                                className="flex flex-wrap gap-1.5"
+                                onSubmit={(event) => {
+                                  event.preventDefault();
+                                  void recordPayment(k, Number(paymentAmounts[k.id]));
+                                }}
+                              >
+                                <input
+                                  aria-label={`Payment amount for ${k.customerName ?? 'customer'}`}
+                                  type="number"
+                                  min="0.01"
+                                  max={remainingAmount}
+                                  step="0.01"
+                                  required
+                                  value={paymentAmounts[k.id] ?? ''}
+                                  onChange={(event) =>
+                                    setPaymentAmounts((previous) => ({
+                                      ...previous,
+                                      [k.id]: event.target.value,
+                                    }))
+                                  }
+                                  placeholder="Amount"
+                                  className="w-20 rounded-lg border border-[#E5E8E2] bg-white px-2 py-1"
+                                />
+                                <button
+                                  type="submit"
+                                  disabled={savingPaymentId === k.id}
+                                  className="rounded-lg bg-[#294B38] px-2 py-1 font-bold text-white disabled:opacity-50"
+                                >
+                                  Record
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingPaymentId === k.id}
+                                  onClick={() => void recordPayment(k, remainingAmount)}
+                                  className="rounded-lg bg-emerald-600 px-2 py-1 font-bold text-white disabled:opacity-50"
+                                >
+                                  Mark paid
+                                </button>
+                              </form>
+                            )}
+                          </div>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="py-3 pr-3 text-right font-semibold text-[#294B38]">+₹{k.profitAmount}</td>
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => downloadKhataBillPdf(k, user.businessName)}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#F7F8F5] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#DCE9DD]"
+                        >
+                          <FileDown className="h-3.5 w-3.5" /> PDF
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
