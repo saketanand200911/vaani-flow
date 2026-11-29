@@ -32,7 +32,7 @@ interface SpeechRecognitionInstance {
 }
 
 export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
-  const { voiceLang, requestMicAccess } = useAuth();
+  const { voiceLang } = useAuth();
   const language = overrideLanguage ?? voiceLang;
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -59,7 +59,7 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     };
   }, []);
 
-  async function startListening(
+  function startListening(
     onTranscript: (text: string) => void,
     options?: { onFinal?: (finalText: string) => void; continuous?: boolean },
   ) {
@@ -69,16 +69,21 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
       return;
     }
 
-    const ok = await requestMicAccess();
-    if (!ok) {
-      setError('Microphone permission denied. Please allow mic access in browser settings.');
-      return;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
     }
 
-    try {
-      recRef.current?.stop();
-    } catch {
-      // ignore previous instance
+    if (recRef.current) {
+      try {
+        recRef.current.onresult = null;
+        recRef.current.onerror = null;
+        recRef.current.onend = null;
+        recRef.current.stop();
+      } catch {
+        // ignore previous instance
+      }
+      recRef.current = null;
     }
 
     latestTranscriptRef.current = '';
@@ -101,14 +106,26 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
         latestTranscriptRef.current = trimmed;
         onTranscript(trimmed);
 
-        if (hasFinal && trimmed && options?.onFinal && !options.continuous) {
+        if (hasFinal && trimmed && options?.onFinal && !options.continuous && !finalDispatchedRef.current) {
           finalDispatchedRef.current = true;
           options.onFinal(trimmed);
         }
       };
 
       rec.onerror = (e) => {
-        if (e.error !== 'aborted') {
+        if (e.error === 'aborted') {
+          setListening(false);
+          return;
+        }
+        if (e.error === 'network') {
+          setError('Speech service blocked or offline (Brave blocks browser speech servers). Use Chrome/Edge or type below.');
+        } else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          setError('Microphone permission denied. Allow mic access in browser site settings.');
+        } else if (e.error === 'no-speech') {
+          setError('No speech detected. Tap mic and speak clearly.');
+        } else if (e.error === 'audio-capture') {
+          setError('No working microphone found. Check system mic settings.');
+        } else {
           setError(`Mic error: ${e.error}`);
         }
         setListening(false);

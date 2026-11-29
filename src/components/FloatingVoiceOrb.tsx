@@ -64,7 +64,7 @@ export default function FloatingVoiceOrb({
   const [savedInvoice, setSavedInvoice] = useState<FieldInvoice | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const { listening, speaking, startListening, stopListening, speakText } =
+  const { listening, speaking, error: micError, startListening, stopListening, speakText } =
     useSpeechInput(voiceLang);
 
   const orbState: VoiceOrbState = listening
@@ -318,6 +318,12 @@ export default function FloatingVoiceOrb({
                   <CheckCircle2 className="h-3.5 w-3.5" /> {t.confirmSave}
                 </button>
               )}
+            </div>
+          )}
+
+          {micError && (
+            <div className="mt-2.5 rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700">
+              {micError}
             </div>
           )}
 
