@@ -25,24 +25,66 @@ export function getGroceryCatalog(): CatalogProduct[] {
   return cachedCatalog;
 }
 
+const STOP_WORDS = new Set([
+  'for', 'the', 'and', 'with', 'from', 'to', 'of', 'in', 'on', 'by',
+  'ke', 'ka', 'ki', 'ko', 'se', 'me', 'mein', 'pe', 'par', 'liye', 'naam',
+  'packet', 'packets', 'pcs', 'piece', 'pieces', 'kg', 'kilo', 'gram', 'gm',
+  'aur', 'udhaar', 'bill', 'ji', 'bhai', 'bhaiya',
+]);
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i += 1) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j += 1) {
+      const tmp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
+function tokenSimilarity(a: string, b: string): number {
+  if (a === b) return 1;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 0;
+  return 1 - levenshtein(a, b) / maxLen;
+}
+
 export function searchCatalog(query: string, limit = 15): CatalogProduct[] {
   const catalog = getGroceryCatalog();
   const q = query.trim().toLowerCase();
   if (!q) return catalog.slice(0, limit);
 
-  const tokens = q.split(/\s+/).filter((t) => t.length >= 3 || tokensOrSingle(q));
+  const tokens = q
+    .split(/\s+/)
+    .filter((t) => (t.length >= 3 || tokensOrSingle(q)) && !STOP_WORDS.has(t));
+  if (tokens.length === 0) return [];
+
   const scored: { item: CatalogProduct; score: number }[] = [];
 
   for (const item of catalog) {
     const nameLower = item.name.toLowerCase();
-    const haystack = `${item.name} ${item.brand} ${item.category} ${item.subCategory}`.toLowerCase();
+    const brandLower = item.brand.toLowerCase();
+    const nameWords = `${nameLower} ${brandLower}`.split(/[^a-z0-9]+/).filter(Boolean);
     let score = 0;
+
     for (const tok of tokens) {
-      if (nameLower.includes(tok)) score += 3;
-      else if (haystack.includes(tok)) score += 1;
+      if (nameWords.includes(tok)) {
+        score += 10;
+      } else if (nameWords.some((w) => w.startsWith(tok) || (tok.length >= 4 && tokenSimilarity(tok, w) >= 0.78))) {
+        score += 6;
+      } else if (nameLower.includes(tok) && tok.length >= 4) {
+        score += 3;
+      }
     }
+
     if (score > 0) {
-      if (nameLower.includes(q)) score += 4;
+      if (nameLower.includes(q)) score += 5;
       scored.push({ item, score });
     }
   }
@@ -56,21 +98,13 @@ function tokensOrSingle(q: string): boolean {
 }
 
 export function findBestCatalogMatch(spokenText: string): CatalogProduct | null {
-  const cleaned = spokenText
+  const tokens = spokenText
     .toLowerCase()
-    .replace(/\b(\d+|packet|packets|pcs|kg|kilo|gram|g|aur|and|ke|ka|ki|ji|liye|naam|pe|udhaar|mein|daal|do)\b/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 
-  if (cleaned.length < 3) return null;
-  const meaningfulTokens = cleaned.split(/\s+/).filter((t) => t.length >= 3);
-  if (meaningfulTokens.length === 0) return null;
-
+  if (tokens.length === 0) return null;
+  const cleaned = tokens.join(' ');
   const matches = searchCatalog(cleaned, 1);
-  if (matches.length === 0) return null;
-
-  const top = matches[0];
-  const topNameBrand = `${top.name} ${top.brand}`.toLowerCase();
-  const hasRealOverlap = meaningfulTokens.some((tok) => topNameBrand.includes(tok));
-  return hasRealOverlap ? top : null;
+  return matches.length > 0 ? matches[0] : null;
 }

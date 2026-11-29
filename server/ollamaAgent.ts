@@ -789,10 +789,13 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     .trim();
   const normLower = normalizedTranscript.toLowerCase();
 
-  const custMatch = normalizedTranscript.match(
+  const custSuffixMatch = normalizedTranscript.match(
     /([A-Za-z]+(?:\s+ji)?)\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i,
   );
-  const rawCust = custMatch?.[1]?.trim();
+  const custPrefixMatch = normalizedTranscript.match(
+    /\b(?:for|to|under|customer)\s+([A-Za-z]+(?:\s+ji)?)\s*$/i,
+  );
+  const rawCust = (custSuffixMatch?.[1] || custPrefixMatch?.[1])?.trim();
   const customerName = rawCust
     ? rawCust
         .split(/\s+/)
@@ -810,6 +813,7 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
       /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
       '',
     )
+    .replace(/,?\s*\b(?:for|to|under|customer)\s+[A-Za-z]+(?:\s+ji)?\s*$/i, '')
     .trim();
 
   const clauses = itemsSection
@@ -835,7 +839,11 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     const priceFirst = clause.match(
       /^(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?\s*(?:ka|ki|ke)\s+([a-zA-Z0-9&\s]{2,35})$/i,
     );
-    // Pattern B (qty-first): "2 kilo aata 80 rupaye", "250g jeera 90", "3 packet maggi"
+    // Pattern B1 (qty + item + ke/ka + unit): "3 maggi ke packet", "2 atta ka packet 80"
+    const itemBeforeUnit = clause.match(
+      /^(\d+(?:\.\d+)?)\s+([a-zA-Z0-9&\s]{2,30}?)\s+(?:ke|ka|ki)?\s*(packet|packets|pcs|piece|pieces|kilo|kg|bora|box|bottles?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i,
+    );
+    // Pattern B2 (qty + unit + item): "2 kilo aata 80 rupaye", "250g jeera 90", "3 packet maggi"
     const qtyFirst = clause.match(
       /^(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)?\s*([a-zA-Z&\s]{2,30}?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i,
     );
@@ -848,6 +856,11 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     if (priceFirst) {
       explicitPrice = Number(priceFirst[1]);
       rawName = priceFirst[2].trim();
+    } else if (itemBeforeUnit) {
+      qty = Number(itemBeforeUnit[1]);
+      rawName = itemBeforeUnit[2].trim();
+      unit = itemBeforeUnit[3] || 'pcs';
+      if (itemBeforeUnit[4]) explicitPrice = Number(itemBeforeUnit[4]);
     } else if (qtyFirst) {
       qty = Number(qtyFirst[1]);
       unit = qtyFirst[2] || 'pcs';

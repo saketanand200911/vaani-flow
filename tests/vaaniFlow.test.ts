@@ -77,6 +77,24 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
   assert.ok(!maggiForSharma.data.items?.[0].name.toLowerCase().includes('jimjam'));
   assert.ok(maggiForSharma.data.items?.[0].name.toLowerCase().includes('maggi'));
 
+  const maggiPacketForSharma = fallbackParse('3 maggi ke packet for sharma ji', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.equal(maggiPacketForSharma.intent, 'bill');
+  assert.equal(maggiPacketForSharma.data.customerName, 'Sharma ji');
+  assert.equal(maggiPacketForSharma.data.items?.[0].qty, 3);
+  assert.ok(!maggiPacketForSharma.data.items?.[0].name.toLowerCase().includes('thums'));
+  assert.ok(maggiPacketForSharma.data.items?.[0].name.toLowerCase().includes('maggi'));
+
+  const fuzzyMaggie = fallbackParse('2 maggie', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.ok(fuzzyMaggie.data.items?.[0].name.toLowerCase().includes('maggi'));
+
   const priceFirstBill = fallbackParse('90 rupay ka atta aue 80 rupay ka jeera rameshwar ke naam pe', {
     role: 'shopkeeper',
     subCategory: 'Kirana / Grocery',
