@@ -242,7 +242,7 @@ export default function LandingPage() {
             <span className="text-lg font-extrabold tracking-tight text-[#202820]">VaaniFlow</span>
           </a>
 
-          <nav className="hidden items-center gap-8 text-sm font-medium text-[#777F77] md:flex">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-8 text-sm font-medium text-[#777F77] md:flex">
             <a href="#home" className="transition-colors hover:text-[#294B38]">
               Home
             </a>
@@ -286,7 +286,7 @@ export default function LandingPage() {
 
         {mobileMenuOpen && (
           <div className="border-t border-[#E5E8E2] bg-white px-4 py-4 md:hidden">
-            <nav className="grid gap-1.5 text-sm font-semibold text-[#202820]">
+            <nav aria-label="Mobile navigation" className="grid gap-1.5 text-sm font-semibold text-[#202820]">
               <a href="#home" onClick={() => setMobileMenuOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-[#F7F8F5]">
                 Home
               </a>
@@ -311,6 +311,7 @@ export default function LandingPage() {
         )}
       </header>
 
+      <main>
       {/* Pure White Hero with Subtle Interactive 3D Sculpture */}
       <section id="home" className="relative overflow-hidden bg-white pb-14 pt-8 sm:pb-20 sm:pt-14">
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10">
@@ -564,9 +565,9 @@ export default function LandingPage() {
           </div>
 
           <div className="vf-card mt-14 bg-[#F7F8F5] p-7 text-center sm:p-11">
-            <h3 className="vf-section-title font-extrabold text-[#202820]">
+            <h2 className="vf-section-title font-extrabold text-[#202820]">
               Ready to run your business by voice?
-            </h3>
+            </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-[#777F77] sm:text-base">
               Start free with voice-guided onboarding tailored to your shop, warehouse, or field team.
             </p>
@@ -589,6 +590,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      </main>
 
       <footer className="border-t border-[#E5E8E2] bg-white py-7 text-center text-xs font-medium text-[#777F77]">
         VaaniFlow — Voice-First Business OS • Clean, Minimal &amp; Hands-Free

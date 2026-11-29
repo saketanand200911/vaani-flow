@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /auth
+Disallow: /dashboard
+Disallow: /billing
+Disallow: /inventory
+Disallow: /khatabook
+Disallow: /sites
+Disallow: /invoices
+Disallow: /learning
+Disallow: /settings
+Disallow: /onboarding
+Disallow: /api/
+
+Sitemap: https://vaani-flow-theta.vercel.app/sitemap.xml
