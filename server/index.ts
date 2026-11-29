@@ -534,7 +534,7 @@ export function createApp() {
   // Onboarding & Workspace Customization
   app.post('/api/onboarding', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { role, staffType, subCategory, modules, language, businessName, upiId, bankAccount, ifscCode } = req.body as {
+    const { role, staffType, subCategory, modules, language, businessName, upiId, bankAccount, ifscCode, avatarUrl, discoverable } = req.body as {
       role?: UserRole;
       staffType?: 'owner' | 'staff';
       subCategory?: string;
@@ -544,6 +544,8 @@ export function createApp() {
       upiId?: string;
       bankAccount?: string;
       ifscCode?: string;
+      avatarUrl?: string;
+      discoverable?: boolean;
     };
 
     if (role) user.role = role;
@@ -555,6 +557,8 @@ export function createApp() {
     if (upiId !== undefined) user.upiId = upiId.trim() || undefined;
     if (bankAccount !== undefined) user.bankAccount = bankAccount.trim() || undefined;
     if (ifscCode !== undefined) user.ifscCode = ifscCode.trim().toUpperCase() || undefined;
+    if (avatarUrl !== undefined) user.avatarUrl = avatarUrl.trim() || undefined;
+    if (typeof discoverable === 'boolean') user.discoverable = discoverable;
     const db = loadDb();
     if (user.staffType === 'staff') {
       const matchedOwner = findBusinessOwner(db, user.businessName);
@@ -1324,14 +1328,42 @@ export function createApp() {
     res.status(201).json({ order });
   });
 
+  // Profile Update (including Profile Picture & Discoverability)
+  app.patch('/api/auth/profile', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { name, phone, email, businessName, avatarUrl, discoverable } = req.body as {
+      name?: string;
+      phone?: string;
+      email?: string;
+      businessName?: string;
+      avatarUrl?: string | null;
+      discoverable?: boolean;
+    };
+    const db = loadDb();
+    const stored = db.users.find((u) => u.id === user.id);
+    if (!stored) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    if (name !== undefined && name.trim()) stored.name = name.trim();
+    if (phone !== undefined) stored.phone = phone.trim() || undefined;
+    if (email !== undefined) stored.email = email.trim() || undefined;
+    if (businessName !== undefined && businessName.trim()) stored.businessName = businessName.trim();
+    if (avatarUrl !== undefined) stored.avatarUrl = avatarUrl ? avatarUrl.trim() : undefined;
+    if (typeof discoverable === 'boolean') stored.discoverable = discoverable;
+    saveDb();
+    res.json({ user: sanitizeUser(stored) });
+  });
+
   // Location Sharing (Shopkeeper & Wholesaler) + Google Maps Reverse Geocoding
   app.put('/api/location', requireAuth, async (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { latitude, longitude, address, locationShared } = req.body as {
+    const { latitude, longitude, address, locationShared, discoverable } = req.body as {
       latitude?: number;
       longitude?: number;
       address?: string;
       locationShared?: boolean;
+      discoverable?: boolean;
     };
     const db = loadDb();
     const stored = db.users.find((u) => u.id === user.id);
@@ -1362,15 +1394,17 @@ export function createApp() {
     if (typeof longitude === 'number') stored.longitude = longitude;
     if (resolvedAddress) stored.address = resolvedAddress;
     if (typeof locationShared === 'boolean') stored.locationShared = locationShared;
+    if (typeof discoverable === 'boolean') stored.discoverable = discoverable;
     saveDb();
     res.json({ user: sanitizeUser(stored) });
   });
 
-  // Nearby Registered Wholesalers (matched by trade/subCategory)
+  // Nearby Registered Wholesalers & 3km Shopkeepers (with opt-in visibility & approval gate)
   app.get('/api/wholesalers/nearby', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const lat = Number(req.query.lat);
     const lng = Number(req.query.lng);
+    const filterType = req.query.type === 'shopkeepers' ? 'shopkeepers' : 'wholesalers';
     const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
     const db = loadDb();
 
@@ -1387,14 +1421,33 @@ export function createApp() {
 
     const userCat = (user.subCategory || '').toLowerCase();
     const isGroceryLike = /kirana|grocery|fmcg|general|supermarket|provision/i.test(userCat);
+    const acceptedPartnerIds = new Set(
+      db.wholesalerRequests
+        .filter(
+          (r) =>
+            r.shopkeeperId === user.id &&
+            (r.status === 'accepted' || r.status === 'completed'),
+        )
+        .map((r) => r.wholesalerId),
+    );
 
-    const wholesalers = db.users
+    const list = db.users
       .filter((u) => {
-        if (u.role !== 'wholesaler' || u.id === user.id) return false;
-        const wCat = (u.subCategory || '').toLowerCase();
-        if (!userCat || wCat === userCat) return true;
-        if (isGroceryLike && /kirana|grocery|fmcg|general|wholesale/i.test(wCat)) return true;
-        return wCat.includes(userCat) || userCat.includes(wCat);
+        if (u.id === user.id) return false;
+        if (u.discoverable === false) return false;
+        if (filterType === 'wholesalers') {
+          if (u.role !== 'wholesaler') return false;
+          const wCat = (u.subCategory || '').toLowerCase();
+          if (!userCat || wCat === userCat) return true;
+          if (isGroceryLike && /kirana|grocery|fmcg|general|wholesale/i.test(wCat)) return true;
+          return wCat.includes(userCat) || userCat.includes(wCat);
+        }
+        // Nearby Shopkeepers within 3 km radius
+        if (u.role !== 'shopkeeper') return false;
+        if (hasCoords && typeof u.latitude === 'number' && typeof u.longitude === 'number') {
+          return haversineKm(lat, lng, u.latitude, u.longitude) <= 3;
+        }
+        return true;
       })
       .map((u) => {
         const safe = sanitizeUser(u);
@@ -1402,14 +1455,24 @@ export function createApp() {
           hasCoords && typeof u.latitude === 'number' && typeof u.longitude === 'number'
             ? haversineKm(lat, lng, u.latitude, u.longitude)
             : null;
-        return { ...safe, distanceKm };
+        const contactApproved = filterType === 'wholesalers' || acceptedPartnerIds.has(u.id);
+        return {
+          ...safe,
+          phone: contactApproved ? safe.phone : undefined,
+          email: contactApproved ? safe.email : undefined,
+          address: contactApproved ? safe.address : undefined,
+          latitude: contactApproved ? safe.latitude : undefined,
+          longitude: contactApproved ? safe.longitude : undefined,
+          contactApproved,
+          distanceKm,
+        };
       })
       .sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
 
-    res.json({ wholesalers });
+    res.json({ wholesalers: list });
   });
 
-  // Shopkeeper <-> Wholesaler Contact & Location Reveal Requests
+  // Shopkeeper <-> Wholesaler / Shopkeeper Contact & Location Reveal Requests
   app.post('/api/wholesalers/requests', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const { wholesalerId, message, shareLocation, latitude, longitude, address } = req.body as {
@@ -1421,9 +1484,15 @@ export function createApp() {
       address?: string;
     };
     const db = loadDb();
-    const wholesaler = db.users.find((u) => u.id === wholesalerId && u.role === 'wholesaler');
-    if (!wholesaler) {
-      res.status(404).json({ error: 'Registered wholesaler not found.' });
+    const target = db.users.find(
+      (u) => u.id === wholesalerId && (u.role === 'wholesaler' || u.role === 'shopkeeper') && u.discoverable !== false,
+    );
+    if (!target) {
+      res.status(404).json({ error: 'Registered partner not found or not accepting requests.' });
+      return;
+    }
+    if (target.role === 'shopkeeper' && (!message || !message.trim())) {
+      res.status(400).json({ error: 'Please provide a reason/item needed before contacting another shopkeeper.' });
       return;
     }
 
@@ -1438,8 +1507,8 @@ export function createApp() {
       shopkeeperLat: shareLocation ? (latitude ?? user.latitude) : undefined,
       shopkeeperLng: shareLocation ? (longitude ?? user.longitude) : undefined,
       shopkeeperAddress: shareLocation ? (address ?? user.address) : undefined,
-      wholesalerId: wholesaler.id,
-      wholesalerBusiness: wholesaler.businessName,
+      wholesalerId: target.id,
+      wholesalerBusiness: target.businessName,
       message: message?.trim() || 'Interested in bulk stock pricing & delivery.',
       status: 'pending' as const,
       createdAt: new Date().toISOString(),
@@ -1452,11 +1521,10 @@ export function createApp() {
   app.get('/api/wholesalers/requests', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const db = loadDb();
-    const requests =
-      user.role === 'wholesaler'
-        ? db.wholesalerRequests.filter((r) => r.wholesalerId === user.id)
-        : db.wholesalerRequests.filter((r) => r.shopkeeperId === user.id);
-    res.json({ requests });
+    const incoming = db.wholesalerRequests.filter((r) => r.wholesalerId === user.id);
+    const sent = db.wholesalerRequests.filter((r) => r.shopkeeperId === user.id);
+    const requests = user.role === 'wholesaler' ? incoming : sent;
+    res.json({ requests, incoming, sent });
   });
 
   app.patch('/api/wholesalers/requests/:id', requireAuth, (req, res) => {

@@ -97,13 +97,28 @@ export default function WholesalerRequestsPage() {
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#294B38]" />
             <div>
               <div className="font-bold">
-                Visibility Status: {user.locationShared ? 'Visible to Nearby Shopkeepers' : 'Location Hidden'}
+                Visibility Status: {user.discoverable !== false ? 'Visible to Nearby Shopkeepers' : 'Hidden from Shopkeepers'}
               </div>
               <div className="mt-0.5 text-[#77736B]">
                 {locMsg || user.address || 'Allow location permission so registered shopkeepers in your trade can find your wholesale shop.'}
               </div>
             </div>
           </div>
+          <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#B7A394] bg-white px-3.5 py-2 text-xs font-bold text-[#292820]">
+            <input
+              type="checkbox"
+              checked={user.discoverable !== false}
+              onChange={async (e) => {
+                const res = await apiFetch<{ user: UserProfile }>('/api/location', {
+                  method: 'PUT',
+                  body: JSON.stringify({ discoverable: e.target.checked }),
+                });
+                updateUser(res.user);
+              }}
+              className="h-4 w-4 accent-[#294B38]"
+            />
+            Allow shopkeepers to see &amp; contact me
+          </label>
         </div>
 
         <div className="vf-card p-5 sm:p-6">

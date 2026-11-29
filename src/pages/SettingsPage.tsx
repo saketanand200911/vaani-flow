@@ -28,7 +28,33 @@ export default function SettingsPage() {
   const [subCategory, setSubCategory] = useState(user?.subCategory ?? '');
   const [language, setLanguage] = useState<SupportedLanguage>(user?.language ?? 'Hinglish');
   const [modules, setModules] = useState<ModuleId[]>(user?.modules ?? []);
+  const [avatarUrl, setAvatarUrl] = useState<string>(user?.avatarUrl ?? '');
+  const [discoverable, setDiscoverable] = useState<boolean>(user?.discoverable !== false);
   const [saved, setSaved] = useState(false);
+
+  function handleAvatarFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 200;
+        canvas.height = 200;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const size = Math.min(img.width, img.height);
+          const sx = (img.width - size) / 2;
+          const sy = (img.height - size) / 2;
+          ctx.drawImage(img, sx, sy, size, size, 0, 0, 200, 200);
+          setAvatarUrl(canvas.toDataURL('image/jpeg', 0.82));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
 
   function toggleModule(id: ModuleId) {
     setModules((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
@@ -53,7 +79,18 @@ export default function SettingsPage() {
       }),
     });
     if (res.token) setToken(res.token);
-    updateUser(res.user);
+    const profRes = await apiFetch<{ user: UserProfile }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name,
+        phone,
+        email,
+        businessName,
+        avatarUrl: avatarUrl || null,
+        discoverable,
+      }),
+    });
+    updateUser(profRes.user);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   }
@@ -122,17 +159,52 @@ export default function SettingsPage() {
           <form onSubmit={handleSave} className="space-y-6">
             {tab === 'profile' && (
               <div className="space-y-5">
-                <div className="flex items-center gap-4 rounded-2xl border border-[#DCE9DD] bg-[#F5F1EA]/70 p-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#294B38] text-lg font-extrabold text-white">
-                    {(name || user?.name || 'V').charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="text-base font-extrabold text-[#292820]">{name || user?.name}</div>
-                    <div className="text-xs text-[#77736B]">
-                      {businessName || user?.businessName} · {user?.subCategory}
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DCE9DD] bg-[#F5F1EA]/70 p-4">
+                  <div className="flex items-center gap-4">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={name || user?.name || 'Profile'}
+                        className="h-14 w-14 rounded-2xl object-cover border border-[#B7A394]"
+                      />
+                    ) : (
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#294B38] text-lg font-extrabold text-white">
+                        {(name || user?.name || 'V').charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div>
+                      <div className="text-base font-extrabold text-[#292820]">{name || user?.name}</div>
+                      <div className="text-xs text-[#77736B]">
+                        {businessName || user?.businessName} · {user?.subCategory}
+                      </div>
                     </div>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <label className="cursor-pointer rounded-xl border border-[#294B38] bg-white px-3 py-1.5 text-xs font-bold text-[#294B38] hover:bg-[#DCE9DD]/40">
+                      Upload PFP
+                      <input type="file" accept="image/*" onChange={handleAvatarFile} className="hidden" />
+                    </label>
+                    {avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAvatarUrl('')}
+                        className="rounded-xl border border-[#DFD4C7] bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                <label className="flex items-center gap-2.5 rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-4 py-3 text-xs font-semibold text-[#292820]">
+                  <input
+                    type="checkbox"
+                    checked={discoverable}
+                    onChange={(e) => setDiscoverable(e.target.checked)}
+                    className="h-4 w-4 accent-[#294B38]"
+                  />
+                  Allow nearby shopkeepers / wholesalers (3 km network) to see my shop &amp; send contact requests
+                </label>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>

@@ -493,6 +493,43 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(learnParsed.intent, 'staff_learn');
     assert.ok((learnParsed.data.answer?.length ?? 0) > 60);
     assert.match(learnParsed.data.answer || '', /Step 1/i);
+
+    // 13. 3km Nearby Shopkeepers filter, reason-required gate & approval unlock + PFP update
+    const nearbyShopsRes = await fetch(`${baseUrl}/api/wholesalers/nearby?type=shopkeepers&lat=28.6139&lng=77.209`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const nearbyShops = (await nearbyShopsRes.json()) as {
+      wholesalers: Array<{ id: string; role: string; phone?: string; contactApproved?: boolean; distanceKm: number | null }>;
+    };
+    assert.ok(nearbyShops.wholesalers.length >= 1);
+    const targetShop = nearbyShops.wholesalers[0];
+    assert.equal(targetShop.role, 'shopkeeper');
+    assert.ok((targetShop.distanceKm ?? 99) <= 3);
+    assert.equal(targetShop.phone, undefined);
+
+    const noReasonRes = await fetch(`${baseUrl}/api/wholesalers/requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ wholesalerId: targetShop.id, message: '' }),
+    });
+    assert.equal(noReasonRes.status, 400);
+
+    const shopReqRes = await fetch(`${baseUrl}/api/wholesalers/requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ wholesalerId: targetShop.id, message: 'Urgent 2 carton Maggi needed' }),
+    });
+    assert.equal(shopReqRes.status, 201);
+
+    const pfpRes = await fetch(`${baseUrl}/api/auth/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ avatarUrl: 'data:image/jpeg;base64,/9j/4AAQ', discoverable: false }),
+    });
+    const pfpData = (await pfpRes.json()) as { user: { avatarUrl?: string; discoverable?: boolean } };
+    assert.equal(pfpRes.status, 200);
+    assert.equal(pfpData.user.avatarUrl, 'data:image/jpeg;base64,/9j/4AAQ');
+    assert.equal(pfpData.user.discoverable, false);
   } finally {
     server.close();
   }

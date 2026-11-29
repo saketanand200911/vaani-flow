@@ -21,6 +21,8 @@ create table if not exists vf_users (
   longitude numeric,
   address text,
   location_shared boolean not null default false,
+  discoverable boolean not null default true,
+  avatar_url text,
   onboarded boolean not null default false,
   created_at timestamptz not null default now()
 );

@@ -147,10 +147,23 @@ export default function AppShell({
 
         <div className="mt-4 border-t border-[#514033] pt-4">
           {user && (
-            <div className="mb-2.5 rounded-xl border border-[#514033] bg-[#514033]/55 px-3 py-2.5">
-              <div className="truncate text-xs font-bold text-[#FFFFFF]">{user.businessName}</div>
-              <div className="truncate text-[11px] text-[#D7C9BA]">
-                {user.name} • {user.subCategory}
+            <div className="mb-2.5 flex items-center gap-2.5 rounded-xl border border-[#514033] bg-[#514033]/55 px-3 py-2.5">
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  className="h-8 w-8 shrink-0 rounded-lg object-cover border border-[#668875]"
+                />
+              ) : (
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#294B38] text-xs font-extrabold text-white">
+                  {user.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-[#FFFFFF]">{user.businessName}</div>
+                <div className="truncate text-[11px] text-[#D7C9BA]">
+                  {user.name} • {user.subCategory}
+                </div>
               </div>
             </div>
           )}

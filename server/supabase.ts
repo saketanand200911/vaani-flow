@@ -57,6 +57,8 @@ function mapUserToRow(u: StoredUser) {
     longitude: u.longitude ?? null,
     address: u.address ?? null,
     location_shared: Boolean(u.locationShared),
+    discoverable: u.discoverable !== false,
+    avatar_url: u.avatarUrl ?? null,
     onboarded: u.onboarded,
     created_at: u.createdAt,
   };
@@ -83,6 +85,8 @@ function mapRowToUser(row: Record<string, unknown>): StoredUser {
     longitude: row.longitude !== null && row.longitude !== undefined ? Number(row.longitude) : undefined,
     address: row.address ? String(row.address) : undefined,
     locationShared: Boolean(row.location_shared),
+    discoverable: row.discoverable === undefined || row.discoverable === null ? true : Boolean(row.discoverable),
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
     onboarded: Boolean(row.onboarded),
     createdAt: String(row.created_at),
   };

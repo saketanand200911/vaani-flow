@@ -41,6 +41,8 @@ export interface UserProfile {
   longitude?: number;
   address?: string;
   locationShared?: boolean;
+  discoverable?: boolean;
+  avatarUrl?: string;
   onboarded: boolean;
   createdAt: string;
 }

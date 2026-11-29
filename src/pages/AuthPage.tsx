@@ -101,14 +101,16 @@ export default function AuthPage() {
 
     if (/google|गूगल|gmail se login|google se/i.test(lower)) {
       setGoogleHighlighted(true);
-      setVoiceStatus('Google Login selected! Apni email ID par click karte hi login ho jayega.');
+      setVoiceStatus('Opening Google Email Picker — select your email to sign in.');
       speakText(
         voiceLang === 'Hindi'
-          ? 'Google login chuna gaya hai. Apni email ID par click karein.'
-          : 'Google login selected. Click your email ID to sign in immediately.',
+          ? 'Google login khol raha hoon. Apni email ID chunein.'
+          : 'Opening Google sign in. Select your email to continue.',
       );
       googleBtnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       try {
+        const gBtn = googleBtnRef.current?.querySelector('[role="button"], button, div[tabindex="0"]') as HTMLElement | null;
+        gBtn?.click();
         window.google?.accounts?.id?.prompt();
       } catch {
         // Button is already highlighted for 1-click
