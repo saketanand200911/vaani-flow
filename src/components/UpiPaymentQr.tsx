@@ -224,9 +224,6 @@ export default function UpiPaymentQr({
             Pay exactly <span className="text-sm font-extrabold text-[#294B38]">₹{exactAmount}</span> to{' '}
             <span className="font-bold">{vpa}</span>
           </div>
-          <div className="mt-0.5 text-[11px] text-[#77736B]">
-            Works on GPay, PhonePe, Paytm, BHIM · Amount locked (kam/zyada nahi hoga)
-          </div>
 
           {!expired && (entryId || onMarkPaid) && (
             <div className="mt-3 w-full space-y-2">

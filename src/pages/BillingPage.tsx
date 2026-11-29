@@ -184,7 +184,7 @@ export default function BillingPage() {
 
   async function addCalcToKhata() {
     if (calcResult === null) return;
-    await apiFetch('/api/khata', {
+    const res = await apiFetch<{ entry: KhataEntry }>('/api/khata', {
       method: 'POST',
       body: JSON.stringify({
         type: 'sale',
@@ -194,6 +194,9 @@ export default function BillingPage() {
         profitAmount: Math.round(calcResult * 0.15 * 100) / 100,
       }),
     });
+    setLastSavedBill(res.entry);
+    setPaymentChoice(null);
+    setPaymentDoneMsg(null);
     setCalcExpr('');
     setCalcResult(null);
     loadBills();

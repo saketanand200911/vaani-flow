@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mic, MicOff, Send, CheckCircle2, X, Sparkles } from 'lucide-react';
-import type { SupportedLanguage, UserRole, VoiceParseResult } from '../../shared/types';
+import type { KhataEntry, SupportedLanguage, UserRole, VoiceParseResult } from '../../shared/types';
+import UpiPaymentQr from './UpiPaymentQr';
 import { TRADE_PRESETS } from '../../shared/tradeConfig';
 import { apiFetch } from '../api/client';
 import { useSpeechInput } from '../voice/useSpeechInput';
@@ -22,7 +23,7 @@ export default function VoiceCommandBar({
   onExecuted,
   showOrb = false,
 }: Props) {
-  const { uiLang, setUiLang } = useAuth();
+  const { user, uiLang, setUiLang } = useAuth();
   const navigate = useNavigate();
   const t = UI_TEXT[uiLang];
   const [transcript, setTranscript] = useState('');
@@ -30,6 +31,9 @@ export default function VoiceCommandBar({
   const [executing, setExecuting] = useState(false);
   const [preview, setPreview] = useState<VoiceParseResult | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [savedBill, setSavedBill] = useState<KhataEntry | null>(null);
+  const [paymentChoice, setPaymentChoice] = useState<'cash' | 'upi' | null>(null);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const { listening, speaking, startListening, stopListening, speakText, error } =
     useSpeechInput(language);
@@ -85,10 +89,15 @@ export default function VoiceCommandBar({
         return;
       }
       if (autoSave && (res.intent === 'bill' || res.intent === 'udhaar' || res.intent === 'inventory_add' || res.intent === 'site_material' || res.intent === 'field_invoice')) {
-        const execRes = await apiFetch<Record<string, unknown>>('/api/voice/execute', {
+        const execRes = await apiFetch<{ khataEntry?: KhataEntry } & Record<string, unknown>>('/api/voice/execute', {
           method: 'POST',
           body: JSON.stringify(res),
         });
+        if (execRes.khataEntry) {
+          setSavedBill(execRes.khataEntry);
+          setPaymentChoice(null);
+          setShowQrModal(false);
+        }
         onExecuted(res, execRes);
         setStatusMsg(`Auto-Saved: ${res.englishSummary}`);
         speakText(`Saved. ${res.englishSummary}`);
@@ -108,10 +117,15 @@ export default function VoiceCommandBar({
     if (!preview) return;
     setExecuting(true);
     try {
-      const execRes = await apiFetch<Record<string, unknown>>('/api/voice/execute', {
+      const execRes = await apiFetch<{ khataEntry?: KhataEntry } & Record<string, unknown>>('/api/voice/execute', {
         method: 'POST',
         body: JSON.stringify(preview),
       });
+      if (execRes.khataEntry) {
+        setSavedBill(execRes.khataEntry);
+        setPaymentChoice(null);
+        setShowQrModal(false);
+      }
       onExecuted(preview, execRes);
       setStatusMsg(`Saved: ${preview.englishSummary}`);
       setPreview(null);
@@ -279,6 +293,88 @@ export default function VoiceCommandBar({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {savedBill && user && (
+        <div className="mt-4 rounded-2xl border border-[#294B38]/30 bg-[#DCE9DD]/60 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#294B38]">
+                Bill Saved · ₹{savedBill.totalAmount} ({savedBill.customerName || 'Customer'})
+              </div>
+              <div className="mt-0.5 text-xs text-[#292820]">Select payment method:</div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#B7A394] bg-white px-3.5 py-2 text-xs font-bold text-[#292820]">
+                <input
+                  type="checkbox"
+                  checked={paymentChoice === 'cash'}
+                  onChange={async (e) => {
+                    if (!e.target.checked) {
+                      setPaymentChoice(null);
+                      return;
+                    }
+                    setPaymentChoice('cash');
+                    setShowQrModal(false);
+                    await apiFetch('/api/payments/confirm', {
+                      method: 'POST',
+                      body: JSON.stringify({ entryId: savedBill.id, method: 'cash' }),
+                    });
+                    setStatusMsg(`₹${savedBill.totalAmount} marked Paid via Cash ✓`);
+                    window.dispatchEvent(new CustomEvent('vaani:data-updated'));
+                  }}
+                  className="h-4 w-4 accent-[#294B38]"
+                />
+                Cash
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#294B38] bg-white px-3.5 py-2 text-xs font-bold text-[#294B38]">
+                <input
+                  type="checkbox"
+                  checked={paymentChoice === 'upi'}
+                  onChange={(e) => {
+                    if (!e.target.checked) {
+                      setPaymentChoice(null);
+                      setShowQrModal(false);
+                      return;
+                    }
+                    setPaymentChoice('upi');
+                    setShowQrModal(true);
+                  }}
+                  className="h-4 w-4 accent-[#294B38]"
+                />
+                UPI (Auto QR)
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showQrModal && savedBill && user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-sm">
+            <UpiPaymentQr
+              user={user}
+              entryId={savedBill.id}
+              amount={savedBill.totalAmount}
+              customerName={savedBill.customerName}
+              onClose={() => setShowQrModal(false)}
+              onPaymentDetected={() => {
+                setStatusMsg(`₹${savedBill.totalAmount} UPI payment verified & marked Paid ✓`);
+                onExecuted(
+                  {
+                    intent: savedBill.type === 'udhaar' ? 'udhaar' : 'bill',
+                    engine: 'fallback',
+                    transcript: '',
+                    englishSummary: savedBill.description,
+                    confidence: 1,
+                    data: {},
+                  },
+                  { khataEntry: savedBill },
+                );
+              }}
+            />
+          </div>
         </div>
       )}
     </div>
