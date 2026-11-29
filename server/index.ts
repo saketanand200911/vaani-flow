@@ -571,6 +571,40 @@ export function createApp() {
     res.status(201).json({ item });
   });
 
+  // Edit inventory item
+  app.patch('/api/inventory/:id', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { id } = req.params;
+    const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: 'Item not found' });
+    db.inventory[idx] = {
+      ...db.inventory[idx],
+      ...(name !== undefined && { name }),
+      ...(stock !== undefined && { stock: Number(stock) }),
+      ...(unit !== undefined && { unit }),
+      ...(costPrice !== undefined && { costPrice: Number(costPrice) }),
+      ...(sellPrice !== undefined && { sellPrice: Number(sellPrice) }),
+      ...(lowStockThreshold !== undefined && { lowStockThreshold: Number(lowStockThreshold) }),
+      updatedAt: new Date().toISOString(),
+    };
+    saveDb();
+    res.json({ item: db.inventory[idx] });
+  });
+
+  // Delete inventory item
+  app.delete('/api/inventory/:id', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { id } = req.params;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: 'Item not found' });
+    db.inventory.splice(idx, 1);
+    saveDb();
+    res.json({ success: true });
+  });
+
   // Khatabook + Date Filter + Profit/Loss
   app.get('/api/khata', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;

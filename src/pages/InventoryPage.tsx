@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Package, Plus, Search } from 'lucide-react';
+import { Package, Plus, Search, Pencil, Trash2, X, Check } from 'lucide-react';
 import type { InventoryItem } from '../../shared/types';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -28,6 +28,58 @@ export default function InventoryPage() {
   const [price, setPrice] = useState('');
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogHits, setCatalogHits] = useState<CatalogHit[]>([]);
+
+  // Edit modal state
+  const [editItem, setEditItem] = useState<InventoryItem | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editStock, setEditStock] = useState('');
+  const [editUnit, setEditUnit] = useState('kg');
+  const [editSellPrice, setEditSellPrice] = useState('');
+  const [editCostPrice, setEditCostPrice] = useState('');
+  const [editLowStock, setEditLowStock] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+
+  function openEdit(item: InventoryItem) {
+    setEditItem(item);
+    setEditName(item.name);
+    setEditStock(String(item.stock));
+    setEditUnit(item.unit);
+    setEditSellPrice(String(item.sellPrice));
+    setEditCostPrice(String(item.costPrice));
+    setEditLowStock(String(item.lowStockThreshold ?? 10));
+  }
+
+  function closeEdit() {
+    setEditItem(null);
+  }
+
+  async function handleSaveEdit() {
+    if (!editItem) return;
+    setEditSaving(true);
+    try {
+      await apiFetch(`/api/inventory/${editItem.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editName,
+          stock: Number(editStock),
+          unit: editUnit,
+          sellPrice: Number(editSellPrice),
+          costPrice: Number(editCostPrice),
+          lowStockThreshold: Number(editLowStock),
+        }),
+      });
+      closeEdit();
+      loadInventory();
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('Is item ko delete karna chahte ho?')) return;
+    await apiFetch(`/api/inventory/${id}`, { method: 'DELETE' });
+    loadInventory();
+  }
 
   async function handleCatalogSearch(q: string) {
     setCatalogQuery(q);
@@ -94,6 +146,102 @@ export default function InventoryPage() {
         <h1 className="vf-page-title font-extrabold text-[#202820]">{t.inventory}</h1>
 
         <VoiceCommandBar role={user.role} language={voiceLang} showOrb onExecuted={() => loadInventory()} />
+
+        {/* ── Edit Modal ── */}
+        {editItem && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-base font-bold text-[#202820]">Item Edit करें</h2>
+                <button onClick={closeEdit} className="text-[#777F77] hover:text-[#202820]">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#777F77]">Item Name</label>
+                  <input
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#777F77]">Stock (Qty)</label>
+                    <input
+                      type="number"
+                      value={editStock}
+                      onChange={(e) => setEditStock(e.target.value)}
+                      className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#777F77]">Unit</label>
+                    <select
+                      value={editUnit}
+                      onChange={(e) => setEditUnit(e.target.value)}
+                      className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                    >
+                      <option value="kg">kg</option>
+                      <option value="pcs">pcs</option>
+                      <option value="gm">gm</option>
+                      <option value="packet">packet</option>
+                      <option value="litre">litre</option>
+                      <option value="box">box</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#777F77]">Sell Price (₹)</label>
+                    <input
+                      type="number"
+                      value={editSellPrice}
+                      onChange={(e) => setEditSellPrice(e.target.value)}
+                      className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#777F77]">Cost Price (₹)</label>
+                    <input
+                      type="number"
+                      value={editCostPrice}
+                      onChange={(e) => setEditCostPrice(e.target.value)}
+                      className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#777F77]">Low Stock Alert (Qty)</label>
+                  <input
+                    type="number"
+                    value={editLowStock}
+                    onChange={(e) => setEditLowStock(e.target.value)}
+                    className="w-full rounded-xl border border-[#DCE9DD] bg-white px-3 py-2 text-sm text-[#202820] focus:border-[#668875] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="mt-5 flex gap-3">
+                <button
+                  onClick={closeEdit}
+                  className="flex-1 rounded-xl border border-[#DCE9DD] py-2 text-sm font-semibold text-[#777F77] hover:bg-[#F4F7F2]"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveEdit}
+                  disabled={editSaving}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2 text-sm font-semibold text-white hover:bg-[#203D2D] disabled:opacity-60"
+                >
+                  <Check className="h-4 w-4" />
+                  {editSaving ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <ProductScanner
           actionLabel="Add Stock"
@@ -207,17 +355,33 @@ export default function InventoryPage() {
                     </div>
                   </div>
                 </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
-                    item.stock <= 0
-                      ? 'bg-red-100 text-red-700'
-                      : item.stock <= item.lowStockThreshold
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-[#DCE9DD] text-[#294B38]'
-                  }`}
-                >
-                  {item.stock} {item.unit}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${
+                      item.stock <= 0
+                        ? 'bg-red-100 text-red-700'
+                        : item.stock <= item.lowStockThreshold
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-[#DCE9DD] text-[#294B38]'
+                    }`}
+                  >
+                    {item.stock} {item.unit}
+                  </span>
+                  <button
+                    onClick={() => openEdit(item)}
+                    title="Edit item"
+                    className="rounded-lg p-1.5 text-[#668875] hover:bg-[#DCE9DD] hover:text-[#294B38] transition-colors"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(item.id)}
+                    title="Delete item"
+                    className="rounded-lg p-1.5 text-[#aaa] hover:bg-red-50 hover:text-red-600 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

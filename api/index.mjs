@@ -1163,6 +1163,36 @@ function createApp() {
     saveDb();
     res.status(201).json({ item });
   });
+  app2.patch("/api/inventory/:id", requireAuth, (req, res) => {
+    const user = req.user;
+    const { id } = req.params;
+    const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: "Item not found" });
+    db.inventory[idx] = {
+      ...db.inventory[idx],
+      ...name !== void 0 && { name },
+      ...stock !== void 0 && { stock: Number(stock) },
+      ...unit !== void 0 && { unit },
+      ...costPrice !== void 0 && { costPrice: Number(costPrice) },
+      ...sellPrice !== void 0 && { sellPrice: Number(sellPrice) },
+      ...lowStockThreshold !== void 0 && { lowStockThreshold: Number(lowStockThreshold) },
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    saveDb();
+    res.json({ item: db.inventory[idx] });
+  });
+  app2.delete("/api/inventory/:id", requireAuth, (req, res) => {
+    const user = req.user;
+    const { id } = req.params;
+    const db = loadDb();
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    if (idx === -1) return res.status(404).json({ error: "Item not found" });
+    db.inventory.splice(idx, 1);
+    saveDb();
+    res.json({ success: true });
+  });
   app2.get("/api/khata", requireAuth, (req, res) => {
     const user = req.user;
     const dateFilter = typeof req.query.date === "string" ? req.query.date : "";
