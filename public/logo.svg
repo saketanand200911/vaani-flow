@@ -1,21 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="vfBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F172A" />
-      <stop offset="55%" stop-color="#1D4ED8" />
-      <stop offset="100%" stop-color="#2563EB" />
+    <linearGradient id="vfBg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E382A" />
+      <stop offset="55%" stop-color="#294B38" />
+      <stop offset="100%" stop-color="#3F6B52" />
     </linearGradient>
     <linearGradient id="vfWave" x1="16" y1="18" x2="48" y2="46" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#BFDBFE" />
+      <stop offset="0%" stop-color="#F8F7F3" />
+      <stop offset="100%" stop-color="#D8E7DD" />
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="16" fill="url(#vfBg)" />
-  <!-- Left soundwave forming V -->
   <path d="M18 22L28.5 43C29.6 45.2 32.4 45.2 33.5 43L44 22" stroke="url(#vfWave)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
-  <!-- Inner voice bar -->
-  <path d="M31 19V31" stroke="#34D399" stroke-width="4.5" stroke-linecap="round" />
-  <!-- Side acoustic pulses -->
-  <path d="M13 28V35" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round" opacity="0.85" />
-  <path d="M51 28V35" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round" opacity="0.85" />
+  <path d="M31 18.5V30.5" stroke="#D8E7DD" stroke-width="4.5" stroke-linecap="round" />
+  <path d="M12.5 28V35" stroke="#A7C4AE" stroke-width="3.2" stroke-linecap="round" opacity="0.9" />
+  <path d="M51.5 28V35" stroke="#A7C4AE" stroke-width="3.2" stroke-linecap="round" opacity="0.9" />
 </svg>
