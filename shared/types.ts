@@ -75,6 +75,7 @@ export interface KhataEntry {
   items: BillLineItem[];
   totalAmount: number;
   paidAmount?: number;
+  paymentMethod?: 'cash' | 'upi' | 'udhaar' | 'pending';
   gstTotal?: number;
   profitAmount: number;
   date: string; // YYYY-MM-DD

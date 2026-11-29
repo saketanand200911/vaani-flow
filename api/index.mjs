@@ -127,6 +127,7 @@ async function hydrateDbFromSupabase(db) {
           items: r.items || [],
           totalAmount: Number(r.total_amount),
           paidAmount: r.paid_amount != null ? Number(r.paid_amount) : void 0,
+          paymentMethod: r.payment_method ? String(r.payment_method) : void 0,
           gstTotal: r.gst_total != null ? Number(r.gst_total) : void 0,
           profitAmount: Number(r.profit_amount),
           date: String(r.date),
@@ -234,6 +235,7 @@ async function syncStateToSupabase(db) {
           items: k.items,
           total_amount: k.totalAmount,
           paid_amount: k.paidAmount ?? null,
+          payment_method: k.paymentMethod ?? null,
           gst_total: k.gstTotal ?? null,
           profit_amount: k.profitAmount,
           date: k.date,
@@ -2129,7 +2131,7 @@ function createApp() {
   });
   app2.put("/api/settings", requireAuth, (req, res) => {
     const user = req.user;
-    const { role, staffType, subCategory, modules, language, businessName, name, upiId, bankAccount, ifscCode } = req.body;
+    const { role, staffType, subCategory, modules, language, businessName, name, phone, email, upiId, bankAccount, ifscCode } = req.body;
     if (role) user.role = role;
     if (staffType) user.staffType = staffType;
     if (subCategory) user.subCategory = subCategory;
@@ -2137,6 +2139,8 @@ function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
+    if (phone !== void 0) user.phone = phone.trim() || void 0;
+    if (email !== void 0) user.email = email.trim() || void 0;
     if (upiId !== void 0) user.upiId = upiId.trim() || void 0;
     if (bankAccount !== void 0) user.bankAccount = bankAccount.trim() || void 0;
     if (ifscCode !== void 0) user.ifscCode = ifscCode.trim().toUpperCase() || void 0;
@@ -2201,14 +2205,17 @@ function createApp() {
       const gstTotal = Math.round(
         items.reduce((s, i) => s + (i.gstAmount ?? Math.round(i.amount * (i.gstPercent ?? 12) / 100 * 100) / 100), 0) * 100
       ) / 100;
+      const isUdhaar = parsed.intent === "udhaar" || Boolean(parsed.data.isUdhaar);
       const entry = {
         id: `kh-${crypto3.randomUUID().slice(0, 8)}`,
         userId: ownerId,
-        type: parsed.intent === "udhaar" || parsed.data.isUdhaar ? "udhaar" : "sale",
+        type: isUdhaar ? "udhaar" : "sale",
         customerName: parsed.data.customerName || (parsed.intent === "udhaar" ? "Credit Customer" : "Walk-in"),
         description: parsed.englishSummary,
         items,
         totalAmount: parsed.data.totalAmount ?? items.reduce((s, i) => s + i.amount, 0),
+        paidAmount: 0,
+        paymentMethod: isUdhaar ? "udhaar" : "pending",
         gstTotal,
         profitAmount: Math.round(totalProfit * 100) / 100,
         date: today,
@@ -2434,42 +2441,68 @@ function createApp() {
   app2.get("/api/khata", requireAuth, (req, res) => {
     const user = req.user;
     const dateFilter = typeof req.query.date === "string" ? req.query.date : "";
+    const methodFilter = typeof req.query.method === "string" ? req.query.method : "all";
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
     const isStaff = user.staffType === "staff";
     const allEntries = db.khata.filter((k) => k.userId === ownerId);
-    const filtered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+    const dateFiltered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+    const getEntryMethod = (e) => {
+      if (e.paymentMethod) return e.paymentMethod;
+      if (/\(Paid via Cash/i.test(e.description)) return "cash";
+      if (/\(Paid via (Cashfree )?UPI/i.test(e.description)) return "upi";
+      if (e.type === "udhaar") return "udhaar";
+      return "pending";
+    };
+    const filtered = methodFilter && methodFilter !== "all" ? dateFiltered.filter((e) => getEntryMethod(e) === methodFilter) : dateFiltered;
     const entries = isStaff ? filtered.map((e) => ({
       ...e,
       profitAmount: 0,
       items: e.items.map((it) => ({ ...it, costAmount: void 0 }))
     })) : filtered;
-    const totalSales = isStaff ? 0 : Math.round(filtered.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
-    const totalUdhaar = filtered.filter((e) => e.type === "udhaar").reduce(
+    const totalSales = isStaff ? 0 : Math.round(dateFiltered.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
+    const cashTotal = Math.round(
+      dateFiltered.filter((e) => getEntryMethod(e) === "cash").reduce((s, e) => s + e.totalAmount, 0) * 100
+    ) / 100;
+    const upiTotal = Math.round(
+      dateFiltered.filter((e) => getEntryMethod(e) === "upi").reduce((s, e) => s + e.totalAmount, 0) * 100
+    ) / 100;
+    const totalUdhaar = dateFiltered.filter((e) => e.type === "udhaar").reduce(
       (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
       0
     );
     const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
-    const totalExpenses = isStaff ? 0 : Math.round(filtered.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
-    const netProfit = isStaff ? 0 : Math.round((filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses) * 100) / 100;
+    const totalExpenses = isStaff ? 0 : Math.round(dateFiltered.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
+    const netProfit = isStaff ? 0 : Math.round((dateFiltered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses) * 100) / 100;
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit, confidentialHidden: isStaff }
+      summary: {
+        totalSales,
+        cashTotal,
+        upiTotal,
+        totalUdhaar: roundedTotalUdhaar,
+        totalExpenses,
+        netProfit,
+        confidentialHidden: isStaff
+      }
     });
   });
   app2.post("/api/khata", requireAuth, (req, res) => {
     const user = req.user;
-    const { type, customerName, description, totalAmount, profitAmount, date, items, gstTotal } = req.body;
+    const { type, customerName, description, totalAmount, profitAmount, date, items, gstTotal, paymentMethod } = req.body;
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entryType = type || "sale";
     const entry = {
       id: `kh-${crypto3.randomUUID().slice(0, 8)}`,
       userId: ownerId,
-      type: type || "sale",
+      type: entryType,
       customerName: customerName || "Walk-in",
       description: description || "Manual entry",
       items: Array.isArray(items) ? items : [],
       totalAmount: Number(totalAmount) || 0,
+      paidAmount: 0,
+      paymentMethod: paymentMethod || (entryType === "udhaar" ? "udhaar" : "pending"),
       gstTotal: gstTotal !== void 0 ? Number(gstTotal) : 0,
       profitAmount: Number(profitAmount) || 0,
       date: date || todayISO(),
@@ -2521,8 +2554,8 @@ function createApp() {
       res.status(404).json({ error: "Entry not found." });
       return;
     }
-    const paidAmount = entry.paidAmount ?? (entry.type === "sale" ? entry.totalAmount : 0);
-    const paid = paidAmount >= entry.totalAmount || /\(Paid via (UPI|Cash)/i.test(entry.description);
+    const paidAmount = entry.paidAmount ?? 0;
+    const paid = entry.paymentMethod === "cash" || entry.paymentMethod === "upi" || entry.totalAmount > 0 && paidAmount >= entry.totalAmount || /\(Paid via (Cashfree )?(UPI|Cash)/i.test(entry.description);
     res.json({ id: entry.id, totalAmount: entry.totalAmount, paidAmount, paid });
   });
   app2.post("/api/payments/confirm", requireAuth, (req, res) => {
@@ -2540,6 +2573,7 @@ function createApp() {
       return;
     }
     entry.paidAmount = entry.totalAmount;
+    entry.paymentMethod = method === "cash" ? "cash" : "upi";
     const label = method === "cash" ? "Cash" : "UPI";
     const utrNote = utr && utr.trim() ? ` \xB7 UTR ${utr.trim()}` : "";
     if (!/\(Paid via /i.test(entry.description)) {

@@ -13,19 +13,31 @@ export default function KhatabookPage() {
   const t = UI_TEXT[uiLang];
 
   const [entries, setEntries] = useState<KhataEntry[]>([]);
-  const [summary, setSummary] = useState({ totalSales: 0, totalUdhaar: 0, totalExpenses: 0, netProfit: 0 });
+  const [summary, setSummary] = useState({
+    totalSales: 0,
+    cashTotal: 0,
+    upiTotal: 0,
+    totalUdhaar: 0,
+    totalExpenses: 0,
+    netProfit: 0,
+  });
   const [dateFilter, setDateFilter] = useState('');
+  const [methodFilter, setMethodFilter] = useState<'all' | 'cash' | 'upi' | 'udhaar' | 'pending'>('all');
   const [paymentAmounts, setPaymentAmounts] = useState<Record<string, string>>({});
   const [savingPaymentId, setSavingPaymentId] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState('');
   const [qrEntry, setQrEntry] = useState<KhataEntry | null>(null);
 
   const loadKhata = useCallback(async () => {
-    const url = dateFilter ? `/api/khata?date=${encodeURIComponent(dateFilter)}` : '/api/khata';
+    const params = new URLSearchParams();
+    if (dateFilter) params.set('date', dateFilter);
+    if (methodFilter !== 'all') params.set('method', methodFilter);
+    const qs = params.toString();
+    const url = qs ? `/api/khata?${qs}` : '/api/khata';
     const res = await apiFetch<{ entries: KhataEntry[]; summary: typeof summary }>(url);
     setEntries(res.entries);
     setSummary(res.summary);
-  }, [dateFilter]);
+  }, [dateFilter, methodFilter]);
 
   async function recordPayment(entry: KhataEntry, amount: number) {
     setPaymentError('');
@@ -80,13 +92,46 @@ export default function KhatabookPage() {
           </div>
         </div>
 
-        <div className={`grid gap-4 ${user.staffType === 'staff' ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'all', label: 'All Entries' },
+              { id: 'cash', label: 'Cash Only' },
+              { id: 'upi', label: 'UPI Only' },
+              { id: 'udhaar', label: 'Udhaar' },
+              { id: 'pending', label: 'Pending Payment' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setMethodFilter(f.id)}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                methodFilter === f.id
+                  ? 'border-[#294B38] bg-[#294B38] text-white'
+                  : 'border-[#DFD4C7] bg-white text-[#292820] hover:bg-[#F5F1EA]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div className={`grid gap-4 ${user.staffType === 'staff' ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-5'}`}>
           {user.staffType !== 'staff' && (
             <div className="vf-card p-4 sm:p-5">
               <div className="text-xs font-semibold text-[#77736B]">{t.totalSales}</div>
               <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.totalSales}</div>
             </div>
           )}
+          <div className="vf-card p-4 sm:p-5">
+            <div className="text-xs font-semibold text-[#77736B]">Cash Sales</div>
+            <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.cashTotal ?? 0}</div>
+          </div>
+          <div className="vf-card p-4 sm:p-5">
+            <div className="text-xs font-semibold text-[#77736B]">UPI Sales</div>
+            <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.upiTotal ?? 0}</div>
+          </div>
           <div className="vf-card p-4 sm:p-5">
             <div className="text-xs font-semibold text-[#77736B]">{t.pendingUdhaar}</div>
             <div className="vf-metric-value mt-1.5 font-extrabold text-amber-800">₹{summary.totalUdhaar}</div>

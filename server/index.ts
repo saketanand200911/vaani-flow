@@ -577,7 +577,7 @@ export function createApp() {
 
   app.put('/api/settings', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { role, staffType, subCategory, modules, language, businessName, name, upiId, bankAccount, ifscCode } = req.body as Partial<StoredUser>;
+    const { role, staffType, subCategory, modules, language, businessName, name, phone, email, upiId, bankAccount, ifscCode } = req.body as Partial<StoredUser>;
 
     if (role) user.role = role;
     if (staffType) user.staffType = staffType;
@@ -586,6 +586,8 @@ export function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
+    if (phone !== undefined) user.phone = phone.trim() || undefined;
+    if (email !== undefined) user.email = email.trim() || undefined;
     if (upiId !== undefined) user.upiId = upiId.trim() || undefined;
     if (bankAccount !== undefined) user.bankAccount = bankAccount.trim() || undefined;
     if (ifscCode !== undefined) user.ifscCode = ifscCode.trim().toUpperCase() || undefined;
@@ -672,14 +674,17 @@ export function createApp() {
             100,
         ) / 100;
 
+      const isUdhaar = parsed.intent === 'udhaar' || Boolean(parsed.data.isUdhaar);
       const entry = {
         id: `kh-${crypto.randomUUID().slice(0, 8)}`,
         userId: ownerId,
-        type: (parsed.intent === 'udhaar' || parsed.data.isUdhaar ? 'udhaar' : 'sale') as 'sale' | 'udhaar',
+        type: (isUdhaar ? 'udhaar' : 'sale') as 'sale' | 'udhaar',
         customerName: parsed.data.customerName || (parsed.intent === 'udhaar' ? 'Credit Customer' : 'Walk-in'),
         description: parsed.englishSummary,
         items,
         totalAmount: parsed.data.totalAmount ?? items.reduce((s, i) => s + i.amount, 0),
+        paidAmount: 0,
+        paymentMethod: (isUdhaar ? 'udhaar' : 'pending') as 'udhaar' | 'pending',
         gstTotal,
         profitAmount: Math.round(totalProfit * 100) / 100,
         date: today,
@@ -930,15 +935,30 @@ export function createApp() {
     res.json({ success: true });
   });
 
-  // Khatabook + Date Filter + Profit/Loss (confidential profit/loss hidden for staff)
+  // Khatabook + Date/Method Filter + Cash/UPI Breakdown + Profit/Loss (confidential hidden for staff)
   app.get('/api/khata', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const dateFilter = typeof req.query.date === 'string' ? req.query.date : '';
+    const methodFilter = typeof req.query.method === 'string' ? req.query.method : 'all';
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
     const isStaff = user.staffType === 'staff';
     const allEntries = db.khata.filter((k) => k.userId === ownerId);
-    const filtered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+    const dateFiltered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+
+    const getEntryMethod = (e: typeof allEntries[number]) => {
+      if (e.paymentMethod) return e.paymentMethod;
+      if (/\(Paid via Cash/i.test(e.description)) return 'cash';
+      if (/\(Paid via (Cashfree )?UPI/i.test(e.description)) return 'upi';
+      if (e.type === 'udhaar') return 'udhaar';
+      return 'pending';
+    };
+
+    const filtered =
+      methodFilter && methodFilter !== 'all'
+        ? dateFiltered.filter((e) => getEntryMethod(e) === methodFilter)
+        : dateFiltered;
+
     const entries = isStaff
       ? filtered.map((e) => ({
           ...e,
@@ -949,8 +969,20 @@ export function createApp() {
 
     const totalSales = isStaff
       ? 0
-      : Math.round(filtered.filter((e) => e.type === 'sale').reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
-    const totalUdhaar = filtered
+      : Math.round(dateFiltered.filter((e) => e.type === 'sale').reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
+    const cashTotal =
+      Math.round(
+        dateFiltered
+          .filter((e) => getEntryMethod(e) === 'cash')
+          .reduce((s, e) => s + e.totalAmount, 0) * 100,
+      ) / 100;
+    const upiTotal =
+      Math.round(
+        dateFiltered
+          .filter((e) => getEntryMethod(e) === 'upi')
+          .reduce((s, e) => s + e.totalAmount, 0) * 100,
+      ) / 100;
+    const totalUdhaar = dateFiltered
       .filter((e) => e.type === 'udhaar')
       .reduce(
         (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
@@ -959,30 +991,41 @@ export function createApp() {
     const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
     const totalExpenses = isStaff
       ? 0
-      : Math.round(filtered.filter((e) => e.type === 'expense').reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
+      : Math.round(dateFiltered.filter((e) => e.type === 'expense').reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
     const netProfit = isStaff
       ? 0
-      : Math.round((filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses) * 100) / 100;
+      : Math.round((dateFiltered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses) * 100) / 100;
 
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit, confidentialHidden: isStaff },
+      summary: {
+        totalSales,
+        cashTotal,
+        upiTotal,
+        totalUdhaar: roundedTotalUdhaar,
+        totalExpenses,
+        netProfit,
+        confidentialHidden: isStaff,
+      },
     });
   });
 
   app.post('/api/khata', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { type, customerName, description, totalAmount, profitAmount, date, items, gstTotal } = req.body;
+    const { type, customerName, description, totalAmount, profitAmount, date, items, gstTotal, paymentMethod } = req.body;
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entryType = type || 'sale';
     const entry = {
       id: `kh-${crypto.randomUUID().slice(0, 8)}`,
       userId: ownerId,
-      type: type || 'sale',
+      type: entryType,
       customerName: customerName || 'Walk-in',
       description: description || 'Manual entry',
       items: Array.isArray(items) ? items : [],
       totalAmount: Number(totalAmount) || 0,
+      paidAmount: 0,
+      paymentMethod: paymentMethod || (entryType === 'udhaar' ? 'udhaar' : 'pending'),
       gstTotal: gstTotal !== undefined ? Number(gstTotal) : 0,
       profitAmount: Number(profitAmount) || 0,
       date: date || todayISO(),
@@ -1030,7 +1073,7 @@ export function createApp() {
     res.json({ entry });
   });
 
-  // Live payment status polling for 5-min UPI QR
+  // Live payment status polling for 5-min UPI QR (never auto-marks Paid before confirmation)
   app.get('/api/khata/:id/status', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const db = loadDb();
@@ -1040,8 +1083,12 @@ export function createApp() {
       res.status(404).json({ error: 'Entry not found.' });
       return;
     }
-    const paidAmount = entry.paidAmount ?? (entry.type === 'sale' ? entry.totalAmount : 0);
-    const paid = paidAmount >= entry.totalAmount || /\(Paid via (UPI|Cash)/i.test(entry.description);
+    const paidAmount = entry.paidAmount ?? 0;
+    const paid =
+      entry.paymentMethod === 'cash' ||
+      entry.paymentMethod === 'upi' ||
+      (entry.totalAmount > 0 && paidAmount >= entry.totalAmount) ||
+      /\(Paid via (Cashfree )?(UPI|Cash)/i.test(entry.description);
     res.json({ id: entry.id, totalAmount: entry.totalAmount, paidAmount, paid });
   });
 
@@ -1065,6 +1112,7 @@ export function createApp() {
       return;
     }
     entry.paidAmount = entry.totalAmount;
+    entry.paymentMethod = method === 'cash' ? 'cash' : 'upi';
     const label = method === 'cash' ? 'Cash' : 'UPI';
     const utrNote = utr && utr.trim() ? ` · UTR ${utr.trim()}` : '';
     if (!/\(Paid via /i.test(entry.description)) {

@@ -54,6 +54,7 @@ create table if not exists vf_khata (
   items jsonb not null default '[]'::jsonb,
   total_amount numeric not null default 0,
   paid_amount numeric,
+  payment_method text,
   gst_total numeric,
   profit_amount numeric not null default 0,
   date text not null,
@@ -108,6 +109,7 @@ alter table if exists vf_users add column if not exists owner_id text;
 alter table if exists vf_users add column if not exists upi_id text;
 alter table if exists vf_users add column if not exists bank_account text;
 alter table if exists vf_users add column if not exists ifsc_code text;
+alter table if exists vf_khata add column if not exists payment_method text;
 
 grant usage on schema public to service_role;
 grant all on table vf_users, vf_ip_sessions, vf_inventory, vf_khata, vf_site_materials, vf_invoices, vf_sops to service_role;
