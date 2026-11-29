@@ -78,19 +78,23 @@ export default function KhatabookPage() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="vf-card p-4 sm:p-5">
-            <div className="text-xs font-semibold text-[#77736B]">{t.totalSales}</div>
-            <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.totalSales}</div>
-          </div>
+        <div className={`grid gap-4 ${user.staffType === 'staff' ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}>
+          {user.staffType !== 'staff' && (
+            <div className="vf-card p-4 sm:p-5">
+              <div className="text-xs font-semibold text-[#77736B]">{t.totalSales}</div>
+              <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.totalSales}</div>
+            </div>
+          )}
           <div className="vf-card p-4 sm:p-5">
             <div className="text-xs font-semibold text-[#77736B]">{t.pendingUdhaar}</div>
             <div className="vf-metric-value mt-1.5 font-extrabold text-amber-800">₹{summary.totalUdhaar}</div>
           </div>
-          <div className="vf-card p-4 sm:p-5">
-            <div className="text-xs font-semibold text-[#77736B]">{t.netProfit}</div>
-            <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">+₹{summary.netProfit}</div>
-          </div>
+          {user.staffType !== 'staff' && (
+            <div className="vf-card p-4 sm:p-5">
+              <div className="text-xs font-semibold text-[#77736B]">{t.netProfit}</div>
+              <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">+₹{summary.netProfit}</div>
+            </div>
+          )}
         </div>
 
         {paymentError && (

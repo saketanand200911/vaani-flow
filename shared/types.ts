@@ -30,6 +30,7 @@ export interface UserProfile {
   businessName: string;
   role: UserRole;
   staffType: StaffType;
+  ownerId?: string;
   subCategory: string;
   modules: ModuleId[];
   language: SupportedLanguage;
@@ -144,6 +145,9 @@ export interface VoiceParseResult {
     expression?: string;
     calcResult?: number;
     inventoryItem?: { name: string; qty: number; unit: string; sellPrice?: number };
+    needsMoreInfo?: boolean;
+    missingFields?: Array<'name' | 'qty' | 'sellPrice'>;
+    promptQuestion?: string;
     siteName?: string;
     materialStatus?: 'needed' | 'to_order' | 'done';
     dueDate?: string;

@@ -70,6 +70,63 @@ function recordIpSession(req: express.Request, db: DatabaseState, user: StoredUs
   };
 }
 
+function findBusinessOwner(db: DatabaseState, businessName: string): StoredUser | undefined {
+  const clean = businessName.trim().toLowerCase();
+  if (!clean) return undefined;
+  return db.users.find(
+    (u) => u.staffType === 'owner' && u.businessName.trim().toLowerCase() === clean,
+  );
+}
+
+function getEffectiveBusinessOwnerId(db: DatabaseState, user: StoredUser): string {
+  if (user.staffType !== 'staff') return user.id;
+  if (user.ownerId && db.users.some((u) => u.id === user.ownerId)) {
+    return user.ownerId;
+  }
+  const matched = findBusinessOwner(db, user.businessName);
+  if (matched) {
+    user.ownerId = matched.id;
+    return matched.id;
+  }
+  return user.id;
+}
+
+function buildPersonalizedSops(db: DatabaseState, owner: StoredUser) {
+  const ownerInv = db.inventory.filter((i) => i.userId === owner.id);
+  const lowStock = ownerInv.filter((i) => i.stock <= i.lowStockThreshold);
+  const priceGuide =
+    ownerInv.length > 0
+      ? ownerInv
+          .slice(0, 8)
+          .map((i) => `${i.name}: ₹${i.sellPrice}/${i.unit} (${i.stock} ${i.unit} in stock)`)
+          .join(' • ')
+      : 'Owner has not added inventory items yet.';
+
+  const autoSops = [
+    {
+      id: `auto-sop-catalog-${owner.id}`,
+      userId: owner.id,
+      title: `${owner.businessName} — Live Store Catalog & Selling Prices`,
+      category: 'AI Personalized Training',
+      content: `Trade: ${owner.subCategory} | Preferred Voice Language: ${owner.language}. Current selling rates: ${priceGuide}`,
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: `auto-sop-stock-${owner.id}`,
+      userId: owner.id,
+      title: `${owner.businessName} — Low-Stock & Restock Watch`,
+      category: 'AI Stock Alert',
+      content:
+        lowStock.length > 0
+          ? `Low stock items to inform ${owner.name}: ${lowStock.map((i) => `${i.name} (${i.stock} ${i.unit} left)`).join(', ')}.`
+          : `All ${ownerInv.length} tracked items at ${owner.businessName} have healthy stock levels.`,
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  const savedSops = db.sops.filter((s) => s.userId === owner.id);
+  return [...savedSops, ...autoSops];
+}
+
 export function createApp() {
   const app = express();
   app.set('trust proxy', true);
@@ -135,12 +192,13 @@ export function createApp() {
 
   // Auth: Register (phone, email, or both + password)
   app.post('/api/auth/register', (req, res) => {
-    const { name, phone, email, password, businessName } = req.body as {
+    const { name, phone, email, password, businessName, staffType } = req.body as {
       name?: string;
       phone?: string;
       email?: string;
       password?: string;
       businessName?: string;
+      staffType?: 'owner' | 'staff';
     };
 
     if ((!phone && !email) || !password || password.length < 4) {
@@ -157,19 +215,23 @@ export function createApp() {
       return;
     }
 
+    const cleanBiz = businessName?.trim() || 'My Vaani Business';
+    const matchedOwner = staffType === 'staff' ? findBusinessOwner(db, cleanBiz) : undefined;
+
     const newUser: StoredUser = {
       id: `usr-${crypto.randomUUID().slice(0, 8)}`,
       name: name?.trim() || 'Business Owner',
       phone: phone?.trim() || undefined,
       email: email?.trim() || undefined,
       passwordHash: hashPassword(password),
-      businessName: businessName?.trim() || 'My Vaani Business',
-      role: 'shopkeeper',
-      staffType: 'owner',
-      subCategory: 'Kirana / Grocery',
-      modules: TRADE_PRESETS.shopkeeper.defaultModules,
-      language: 'Hinglish',
-      onboarded: false,
+      businessName: matchedOwner?.businessName || cleanBiz,
+      role: matchedOwner?.role || 'shopkeeper',
+      staffType: staffType === 'staff' ? 'staff' : 'owner',
+      ownerId: matchedOwner?.id,
+      subCategory: matchedOwner?.subCategory || 'Kirana / Grocery',
+      modules: matchedOwner?.modules || TRADE_PRESETS.shopkeeper.defaultModules,
+      language: matchedOwner?.language || 'Hinglish',
+      onboarded: Boolean(matchedOwner),
       createdAt: new Date().toISOString(),
     };
 
@@ -391,8 +453,18 @@ export function createApp() {
     if (modules && modules.length > 0) user.modules = modules;
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
-    user.onboarded = true;
     const db = loadDb();
+    if (user.staffType === 'staff') {
+      const matchedOwner = findBusinessOwner(db, user.businessName);
+      if (matchedOwner) {
+        user.ownerId = matchedOwner.id;
+        user.businessName = matchedOwner.businessName;
+        user.role = matchedOwner.role;
+        user.subCategory = matchedOwner.subCategory;
+        user.modules = matchedOwner.modules;
+      }
+    }
+    user.onboarded = true;
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
     recordIpSession(req, db, user, token);
@@ -435,17 +507,26 @@ export function createApp() {
     }
 
     const db = loadDb();
-    const userSops = db.sops.filter((s) => s.userId === user.id);
-    const userInventory = db.inventory.filter((i) => i.userId === user.id);
-    const userKhata = db.khata.filter((k) => k.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const owner = db.users.find((u) => u.id === ownerId) || user;
+    const isStaff = user.staffType === 'staff';
+    const userSops = buildPersonalizedSops(db, owner);
+    const userInventory = db.inventory
+      .filter((i) => i.userId === ownerId)
+      .map((i) => (isStaff ? { ...i, costPrice: 0 } : i));
+    const userKhata = db.khata
+      .filter((k) => k.userId === ownerId)
+      .map((k) => (isStaff ? { ...k, profitAmount: 0 } : k));
+
     const result = await parseVoiceCommand(transcript, {
-      role: user.role,
-      subCategory: user.subCategory,
+      role: owner.role,
+      staffType: user.staffType,
+      subCategory: owner.subCategory,
       language: user.language,
       mode: mode ?? 'workspace',
       sops: userSops,
       userName: user.name,
-      businessName: user.businessName,
+      businessName: owner.businessName,
       inventory: userInventory,
       khata: userKhata,
     });
@@ -458,6 +539,7 @@ export function createApp() {
     const user = (req as express.Request & { user: StoredUser }).user;
     const parsed = req.body as VoiceParseResult;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const today = todayISO();
 
     if (parsed.intent === 'bill' || parsed.intent === 'udhaar') {
@@ -466,7 +548,7 @@ export function createApp() {
 
       for (const item of items) {
         const inv = db.inventory.find(
-          (i) => i.userId === user.id && i.name.toLowerCase().includes(item.name.toLowerCase().split(' ')[0]),
+          (i) => i.userId === ownerId && i.name.toLowerCase().includes(item.name.toLowerCase().split(' ')[0]),
         );
         if (inv) {
           inv.stock = Math.max(0, Math.round((inv.stock - item.qty) * 100) / 100);
@@ -487,7 +569,7 @@ export function createApp() {
 
       const entry = {
         id: `kh-${crypto.randomUUID().slice(0, 8)}`,
-        userId: user.id,
+        userId: ownerId,
         type: (parsed.intent === 'udhaar' || parsed.data.isUdhaar ? 'udhaar' : 'sale') as 'sale' | 'udhaar',
         customerName: parsed.data.customerName || (parsed.intent === 'udhaar' ? 'Credit Customer' : 'Walk-in'),
         description: parsed.englishSummary,
@@ -500,14 +582,15 @@ export function createApp() {
       };
       db.khata.unshift(entry);
       saveDb();
-      res.json({ executed: true, khataEntry: entry });
+      const safeEntry = user.staffType === 'staff' ? { ...entry, profitAmount: 0 } : entry;
+      res.json({ executed: true, khataEntry: safeEntry });
       return;
     }
 
     if (parsed.intent === 'inventory_add' && parsed.data.inventoryItem) {
       const incoming = parsed.data.inventoryItem;
       const existing = db.inventory.find(
-        (i) => i.userId === user.id && i.name.toLowerCase() === incoming.name.toLowerCase(),
+        (i) => i.userId === ownerId && i.name.toLowerCase() === incoming.name.toLowerCase(),
       );
       if (existing) {
         existing.stock += incoming.qty;
@@ -518,7 +601,7 @@ export function createApp() {
       }
       const created = {
         id: `inv-${crypto.randomUUID().slice(0, 8)}`,
-        userId: user.id,
+        userId: ownerId,
         name: incoming.name,
         stock: incoming.qty,
         unit: incoming.unit || 'pcs',
@@ -677,16 +760,21 @@ export function createApp() {
   app.get('/api/inventory', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const db = loadDb();
-    res.json({ items: db.inventory.filter((i) => i.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const items = db.inventory
+      .filter((i) => i.userId === ownerId)
+      .map((i) => (user.staffType === 'staff' ? { ...i, costPrice: 0 } : i));
+    res.json({ items });
   });
 
   app.post('/api/inventory', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const item = {
       id: `inv-${crypto.randomUUID().slice(0, 8)}`,
-      userId: user.id,
+      userId: ownerId,
       name,
       stock: Number(stock) || 0,
       unit: unit || 'pcs',
@@ -706,7 +794,8 @@ export function createApp() {
     const { id } = req.params;
     const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
     const db = loadDb();
-    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === ownerId);
     if (idx === -1) return res.status(404).json({ error: 'Item not found' });
     db.inventory[idx] = {
       ...db.inventory[idx],
@@ -727,7 +816,8 @@ export function createApp() {
     const user = (req as express.Request & { user: StoredUser }).user;
     const { id } = req.params;
     const db = loadDb();
-    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === ownerId);
     if (idx === -1) return res.status(404).json({ error: 'Item not found' });
     db.inventory.splice(idx, 1);
     saveDb();
@@ -735,32 +825,43 @@ export function createApp() {
     res.json({ success: true });
   });
 
-  // Khatabook + Date Filter + Profit/Loss
+  // Khatabook + Date Filter + Profit/Loss (confidential profit/loss hidden for staff)
   app.get('/api/khata', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const dateFilter = typeof req.query.date === 'string' ? req.query.date : '';
     const db = loadDb();
-    const allEntries = db.khata.filter((k) => k.userId === user.id);
-    const entries = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const isStaff = user.staffType === 'staff';
+    const allEntries = db.khata.filter((k) => k.userId === ownerId);
+    const filtered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+    const entries = isStaff
+      ? filtered.map((e) => ({
+          ...e,
+          profitAmount: 0,
+          items: e.items.map((it) => ({ ...it, costAmount: undefined })),
+        }))
+      : filtered;
 
-    const totalSales = entries
-      .filter((e) => e.type === 'sale')
-      .reduce((s, e) => s + e.totalAmount, 0);
-    const totalUdhaar = entries
+    const totalSales = isStaff
+      ? 0
+      : filtered.filter((e) => e.type === 'sale').reduce((s, e) => s + e.totalAmount, 0);
+    const totalUdhaar = filtered
       .filter((e) => e.type === 'udhaar')
       .reduce(
         (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
         0,
       );
     const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
-    const totalExpenses = entries
-      .filter((e) => e.type === 'expense')
-      .reduce((s, e) => s + e.totalAmount, 0);
-    const netProfit = entries.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
+    const totalExpenses = isStaff
+      ? 0
+      : filtered.filter((e) => e.type === 'expense').reduce((s, e) => s + e.totalAmount, 0);
+    const netProfit = isStaff
+      ? 0
+      : filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
 
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit },
+      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit, confidentialHidden: isStaff },
     });
   });
 
@@ -768,9 +869,10 @@ export function createApp() {
     const user = (req as express.Request & { user: StoredUser }).user;
     const { type, customerName, description, totalAmount, profitAmount, date, items, gstTotal } = req.body;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const entry = {
       id: `kh-${crypto.randomUUID().slice(0, 8)}`,
-      userId: user.id,
+      userId: ownerId,
       type: type || 'sale',
       customerName: customerName || 'Walk-in',
       description: description || 'Manual entry',
@@ -796,7 +898,8 @@ export function createApp() {
     }
 
     const db = loadDb();
-    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === ownerId);
     if (!entry) {
       res.status(404).json({ error: 'Udhaar entry not found.' });
       return;
@@ -826,13 +929,15 @@ export function createApp() {
   app.get('/api/sites/materials', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const db = loadDb();
-    res.json({ materials: db.siteMaterials.filter((m) => m.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    res.json({ materials: db.siteMaterials.filter((m) => m.userId === ownerId) });
   });
 
   app.patch('/api/sites/materials/:id', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const db = loadDb();
-    const item = db.siteMaterials.find((m) => m.id === req.params.id && m.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const item = db.siteMaterials.find((m) => m.id === req.params.id && m.userId === ownerId);
     if (!item) {
       res.status(404).json({ error: 'Not found' });
       return;
@@ -846,23 +951,27 @@ export function createApp() {
   app.get('/api/invoices', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const db = loadDb();
-    res.json({ invoices: db.invoices.filter((inv) => inv.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    res.json({ invoices: db.invoices.filter((inv) => inv.userId === ownerId) });
   });
 
-  // Staff SOPs & Learning
+  // Staff SOPs & AI-Personalized Store Learning
   app.get('/api/sops', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const db = loadDb();
-    res.json({ sops: db.sops.filter((s) => s.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const owner = db.users.find((u) => u.id === ownerId) || user;
+    res.json({ sops: buildPersonalizedSops(db, owner) });
   });
 
   app.post('/api/sops', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const { title, category, content } = req.body;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const sop = {
       id: `sop-${crypto.randomUUID().slice(0, 8)}`,
-      userId: user.id,
+      userId: ownerId,
       title: title || 'New SOP',
       category: category || 'General',
       content: content || '',

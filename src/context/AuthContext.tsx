@@ -21,6 +21,7 @@ interface AuthContextValue {
     email?: string;
     password: string;
     businessName?: string;
+    staffType?: 'owner' | 'staff';
   }) => Promise<UserProfile>;
   googleLogin: (credential: string) => Promise<UserProfile>;
   demoLogin: (role: UserRole) => Promise<UserProfile>;
@@ -108,6 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email?: string;
     password: string;
     businessName?: string;
+    staffType?: 'owner' | 'staff';
   }) {
     const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/register', {
       method: 'POST',

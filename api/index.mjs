@@ -42,6 +42,7 @@ function mapUserToRow(u) {
     business_name: u.businessName,
     role: u.role,
     staff_type: u.staffType,
+    owner_id: u.ownerId ?? null,
     sub_category: u.subCategory,
     modules: u.modules,
     language: u.language,
@@ -59,6 +60,7 @@ function mapRowToUser(row) {
     businessName: String(row.business_name),
     role: row.role,
     staffType: row.staff_type,
+    ownerId: row.owner_id ? String(row.owner_id) : void 0,
     subCategory: String(row.sub_category),
     modules: row.modules || [],
     language: row.language,
@@ -749,8 +751,106 @@ async function getOllamaStatus() {
     return { available: false, activeModel: null, models: [], url: OLLAMA_BASE_URL };
   }
 }
+function localizeMsg(lang, hinglish, hindi, english) {
+  if (lang === "Hindi") return hindi;
+  if (lang === "English") return english;
+  return hinglish;
+}
+function parseControlCommand(transcript, context) {
+  const lower = transcript.toLowerCase().trim();
+  if (/download.*(pdf|bill|invoice|rashid|parchi)|(pdf|bill|invoice|rashid|parchi).*download/i.test(lower)) {
+    return {
+      intent: "download_pdf",
+      engine: "fallback",
+      transcript,
+      englishSummary: localizeMsg(
+        context.language,
+        "Latest bill PDF download kar raha hoon",
+        "\u0928\u0935\u0940\u0928\u0924\u092E \u092C\u093F\u0932 PDF \u0921\u093E\u0909\u0928\u0932\u094B\u0921 \u0915\u0930 \u0930\u0939\u093E \u0939\u0942\u0901",
+        "Downloading latest detailed bill PDF"
+      ),
+      confidence: 0.96,
+      data: {}
+    };
+  }
+  if (/(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada).*(?:mein|me|karo|kar|language|switch|change|set)|(?:language|bhasha).*(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada)/i.test(lower)) {
+    let uiLangCode = "hi";
+    if (/english/i.test(lower)) uiLangCode = "en";
+    else if (/marathi/i.test(lower)) uiLangCode = "mr";
+    else if (/tamil/i.test(lower)) uiLangCode = "ta";
+    else if (/telugu/i.test(lower)) uiLangCode = "te";
+    else if (/bengali/i.test(lower)) uiLangCode = "bn";
+    else if (/gujarati/i.test(lower)) uiLangCode = "gu";
+    else if (/punjabi/i.test(lower)) uiLangCode = "pa";
+    else if (/kannada/i.test(lower)) uiLangCode = "kn";
+    return {
+      intent: "set_language",
+      engine: "fallback",
+      transcript,
+      englishSummary: localizeMsg(
+        context.language,
+        "Website language badal raha hoon",
+        "\u0935\u0947\u092C\u0938\u093E\u0907\u091F \u0915\u0940 \u092D\u093E\u0937\u093E \u092C\u0926\u0932 \u0930\u0939\u093E \u0939\u0942\u0901",
+        "Switching website language"
+      ),
+      confidence: 0.96,
+      data: { uiLangCode }
+    };
+  }
+  const hasNavVerb = /\b(open|khol|kholo|kholna|kholne|khole|jao|ja|le chalo|chalo|dikhao|dikha|dikhaye|show|go to|launch|view)\b/i.test(lower);
+  const hasBillingAmounts = /\d+\s*(?:rupay|rupya|rupaye|rs|kilo|kg|gm|g|packet)/i.test(lower);
+  if (hasNavVerb && !hasBillingAmounts) {
+    let route = "";
+    if (/khatabook|khata\s*book|khata|udhaar|udhar|ledger|credit\s*book/i.test(lower)) route = "/khatabook";
+    else if (/billing|bill\s*page|calculator|calc|hisab/i.test(lower)) route = "/billing";
+    else if (/inventory|stock|samaan|maal|godown|products?/i.test(lower)) route = "/inventory";
+    else if (/sites?|field/i.test(lower)) route = "/sites";
+    else if (/invoices?|rashid|parchi|receipts?/i.test(lower)) route = "/invoices";
+    else if (/learning|training|staff|sop|sikhao|guide/i.test(lower)) route = "/learning";
+    else if (/settings?|customize|profile/i.test(lower)) route = "/settings";
+    else if (/home|dashboard|main/i.test(lower)) route = "/dashboard";
+    if (route) {
+      const pageName = route.replace("/", "") || "dashboard";
+      return {
+        intent: "navigate",
+        engine: "fallback",
+        transcript,
+        englishSummary: localizeMsg(
+          context.language,
+          `${pageName} khol raha hoon`,
+          `${pageName} \u0916\u094B\u0932 \u0930\u0939\u093E \u0939\u0942\u0901`,
+          `Opening ${pageName}`
+        ),
+        confidence: 0.97,
+        data: { route }
+      };
+    }
+  }
+  const firstName = context.userName ? context.userName.split(" ")[0] : "Partner";
+  if (context.staffType === "staff" && /\b(profit|munafa|fayda|loss|nuksan|nuksaan|margin|cost price|khareed|kamai|revenue|total sale)\b/i.test(
+    lower
+  )) {
+    const answer = localizeMsg(
+      context.language,
+      `${firstName} ji, profit, loss aur cost price ki jaankari confidential hai aur sirf business owner ke liye hai. Aap stock, selling price, udhaar ya store SOPs ke baare mein pooch sakte hain.`,
+      `${firstName} \u091C\u0940, \u0932\u093E\u092D, \u0939\u093E\u0928\u093F \u0914\u0930 \u0932\u093E\u0917\u0924 \u092E\u0942\u0932\u094D\u092F \u0915\u0940 \u091C\u093E\u0928\u0915\u093E\u0930\u0940 \u0917\u094B\u092A\u0928\u0940\u092F \u0939\u0948 \u0914\u0930 \u0915\u0947\u0935\u0932 \u0935\u094D\u092F\u0935\u0938\u093E\u092F \u0915\u0947 \u092E\u093E\u0932\u093F\u0915 \u0915\u0947 \u0932\u093F\u090F \u0939\u0948\u0964 \u0906\u092A \u0938\u094D\u091F\u0949\u0915, \u092C\u093F\u0915\u094D\u0930\u0940 \u092E\u0942\u0932\u094D\u092F, \u0909\u0927\u093E\u0930 \u092F\u093E \u0938\u094D\u091F\u094B\u0930 \u0928\u093F\u092F\u092E\u094B\u0902 \u0915\u0947 \u092C\u093E\u0930\u0947 \u092E\u0947\u0902 \u092A\u0942\u091B \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964`,
+      `${firstName} ji, profit, loss, and cost price details are confidential to the business owner. You can ask me about stock, selling prices, udhaar, or store SOPs.`
+    );
+    return {
+      intent: "staff_learn",
+      engine: "fallback",
+      transcript,
+      englishSummary: answer,
+      confidence: 0.98,
+      data: { answer }
+    };
+  }
+  return null;
+}
 async function parseVoiceCommand(transcript, context) {
   const cleanTranscript = transcript.trim();
+  const controlResult = parseControlCommand(cleanTranscript, context);
+  if (controlResult) return controlResult;
   const mathResult = parseMathCommand(cleanTranscript, context);
   if (mathResult) return mathResult;
   const status = await getOllamaStatus();
@@ -775,11 +875,13 @@ async function queryOllama(transcript, context, model) {
   const inventoryContext = context.inventory && context.inventory.length > 0 ? context.inventory.slice(0, 15).map((i) => `- ${i.name}: ${i.stock} ${i.unit}, Sell \u20B9${i.sellPrice}`).join("\n") : "No inventory items added yet.";
   const pendingUdhaar = (context.khata ?? []).filter((k) => k.type === "udhaar").reduce((sum, k) => sum + Math.max(0, k.totalAmount - (k.paidAmount ?? 0)), 0);
   const totalSales = (context.khata ?? []).filter((k) => k.type === "sale").reduce((sum, k) => sum + k.totalAmount, 0);
+  const isStaff = context.staffType === "staff";
+  const salesLine = isStaff ? `Pending Udhaar: \u20B9${pendingUdhaar} (Owner profit/loss/revenue is confidential \u2014 NEVER reveal to staff)` : `Total Sales Recorded: \u20B9${totalSales}, Pending Udhaar: \u20B9${pendingUdhaar}`;
   const systemPrompt = `You are Vaani Flow's Core Multilingual Voice Agent for Indian small businesses and field workers.
-Address the owner respectfully by name ("${firstName} ji") when answering questions.
-Owner: ${context.userName || "Business Owner"}, Business: ${context.businessName || "Shop"}, Role: ${context.role}, Trade: ${context.subCategory}, Language: ${context.language}, Mode: ${context.mode ?? "workspace"}.
+Address the user respectfully by name ("${firstName} ji") when answering questions.
+User: ${context.userName || "Business Owner"} (${isStaff ? "Store Staff" : "Business Owner"}), Business: ${context.businessName || "Shop"}, Role: ${context.role}, Trade: ${context.subCategory}, Preferred Language: ${context.language}, Mode: ${context.mode ?? "workspace"}.
 Live Business Snapshot:
-- Total Sales Recorded: \u20B9${totalSales}, Pending Udhaar: \u20B9${pendingUdhaar}
+- ${salesLine}
 - Current Inventory:
 ${inventoryContext}
 Matched Indian Grocery Catalog Items (use Price_INR ONLY if user did not state a price):
@@ -789,14 +891,16 @@ ${sopContext}
 
 STRICT RULES (NEVER VIOLATE):
 1. NEVER invent, guess, or hallucinate item names, quantities, prices, or customer names that were NOT spoken by the user.
-2. Understand BOTH "qty unit item price" (e.g. "2 kilo aata 80 rupaye") AND "price rupay ka item" (e.g. "90 rupay ka atta aur 80 rupay ka jeera rameshwar ke naam pe" -> Atta \u20B990, Jeera \u20B980, customerName: "Rameshwar", totalAmount: 170).
-3. Always calculate totalAmount as the exact sum of all item amounts.
-4. If user says "X ke naam pe" / "X ke udhaar" / "X ke khate", set customerName = "X". Use intent "udhaar" if udhaar/khate/credit/baaki/naam pe is mentioned, else "bill".
-5. If user asks a question about stock, udhaar, sales, or how-to, set intent "staff_learn" and answer directly using the Live Business Snapshot and SOPs, addressing ${firstName} ji.
-6. Return ONLY valid JSON with this exact shape:
+2. ALWAYS respond in the user's Preferred Language (${context.language}) for "answer", "englishSummary", and "promptQuestion".
+3. Understand BOTH "qty unit item price" (e.g. "2 kilo aata 80 rupaye") AND "price rupay ka item" (e.g. "90 rupay ka atta aur 80 rupay ka jeera rameshwar ke naam pe" -> Atta \u20B990, Jeera \u20B980, customerName: "Rameshwar", totalAmount: 170).
+4. Always calculate totalAmount as the exact sum of all item amounts.
+5. If user says "X ke naam pe" / "X ke udhaar" / "X ke khate", set customerName = "X". Use intent "udhaar" if udhaar/khate/credit/baaki/naam pe is mentioned, else "bill".
+6. If user asks to add a product/item WITHOUT giving product name or price (e.g. "ek product add kr"), set intent "inventory_add", data.needsMoreInfo = true, and ask for product name, quantity, and price in "promptQuestion" in ${context.language}.
+7. If user asks a question about stock, udhaar, or how-to, set intent "staff_learn" and answer directly using the Live Business Snapshot and SOPs, addressing ${firstName} ji.
+8. Return ONLY valid JSON with this exact shape:
 {
   "intent": "bill" | "udhaar" | "calculate" | "inventory_add" | "inventory_update" | "site_material" | "field_invoice" | "staff_learn" | "onboarding_profile" | "navigate" | "set_language" | "download_pdf",
-  "englishSummary": "concise summary",
+  "englishSummary": "concise summary in ${context.language}",
   "confidence": 0.95,
   "data": {
     "items": [{"name": "Item name", "qty": 1, "unit": "kg|pcs|unit", "rate": 0, "amount": 0}],
@@ -806,11 +910,13 @@ STRICT RULES (NEVER VIOLATE):
     "expression": "math expression if calculate",
     "calcResult": 0,
     "inventoryItem": {"name": "string", "qty": 1, "unit": "pcs", "sellPrice": 0},
+    "needsMoreInfo": false,
+    "promptQuestion": "optional question if needsMoreInfo",
     "siteName": "optional site name",
     "materialStatus": "needed" | "to_order" | "done",
     "dueDate": "optional YYYY-MM-DD or Tomorrow",
     "laborCharge": 0,
-    "answer": "direct personalized answer if staff_learn",
+    "answer": "direct personalized answer if staff_learn in ${context.language}",
     "route": "optional route if navigate",
     "onboarding": {"role": "shopkeeper|wholesaler|field_worker", "staffType": "owner|staff", "subCategory": "string", "language": "Hinglish|Hindi|English|Marathi|Tamil|Telugu|Bengali|Gujarati|Punjabi|Kannada"}
   }
@@ -903,28 +1009,62 @@ function parseMathCommand(transcript, context) {
 var HINDI_ENGLISH_DICT = {
   aata: "Wheat Flour (Atta)",
   atta: "Wheat Flour (Atta)",
+  gehu: "Wheat Flour (Atta)",
   chawal: "Rice",
   cheeni: "Sugar",
+  sakkar: "Sugar",
+  shakar: "Sugar",
+  gud: "Jaggery (Gud)",
   jeera: "Cumin Seeds (Jeera)",
   tel: "Cooking Oil",
+  sarso: "Mustard Oil",
+  ghee: "Desi Ghee",
+  makkhan: "Butter",
+  paneer: "Paneer",
+  dahi: "Curd (Dahi)",
   daal: "Lentils (Dal)",
   dal: "Lentils (Dal)",
   namak: "Salt",
   haldi: "Turmeric (Haldi)",
   mirch: "Chilli Powder",
+  mirchi: "Chilli Powder",
+  dhania: "Coriander (Dhania)",
+  masala: "Spices (Masala)",
   besan: "Gram Flour (Besan)",
   maida: "Refined Flour (Maida)",
   suji: "Semolina (Suji)",
   poha: "Flattened Rice (Poha)",
   chai: "Tea Powder",
+  chaipatti: "Tea Powder",
+  "chai patti": "Tea Powder",
   doodh: "Milk",
+  dudh: "Milk",
+  paani: "Water Bottle",
+  anda: "Eggs",
+  biskut: "Biscuits",
+  sabun: "Bath Soap",
+  surf: "Detergent Powder",
+  adrak: "Ginger (Adrak)",
+  lahsun: "Garlic (Lahsun)",
+  pyaaz: "Onion (Pyaaz)",
+  aloo: "Potato (Aloo)",
+  tamatar: "Tomato (Tamatar)",
   gas: "AC Gas Refill",
   "copper pipe": "Copper Pipe",
   capacitor: "Capacitor",
   switch: "Electrical Switch",
+  socket: "Electrical Socket",
+  mcb: "MCB Breaker",
   wire: "Electrical Wire",
+  taar: "Electrical Wire",
+  bulb: "LED Bulb",
+  pankha: "Ceiling Fan",
+  motor: "Motor",
+  compressor: "AC Compressor",
   pipe: "PVC Pipe",
-  tap: "Water Tap"
+  tap: "Water Tap",
+  nal: "Water Tap",
+  valve: "Valve"
 };
 function translateItemName(raw) {
   const lower = raw.trim().toLowerCase();
@@ -935,56 +1075,8 @@ function translateItemName(raw) {
 }
 function fallbackParse(transcript, context) {
   const lower = transcript.toLowerCase();
-  if (/download.*(pdf|bill|invoice)|(pdf|bill|invoice).*download/i.test(lower)) {
-    return {
-      intent: "download_pdf",
-      engine: "fallback",
-      transcript,
-      englishSummary: "Downloading latest detailed bill PDF",
-      confidence: 0.95,
-      data: {}
-    };
-  }
-  if (/(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada).*(?:mein|karo|language|switch|change|set)|(?:language|bhasha).*(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|kannada)/i.test(lower)) {
-    let uiLangCode = "hi";
-    if (/english/i.test(lower)) uiLangCode = "en";
-    else if (/marathi/i.test(lower)) uiLangCode = "mr";
-    else if (/tamil/i.test(lower)) uiLangCode = "ta";
-    else if (/telugu/i.test(lower)) uiLangCode = "te";
-    else if (/bengali/i.test(lower)) uiLangCode = "bn";
-    else if (/gujarati/i.test(lower)) uiLangCode = "gu";
-    else if (/punjabi/i.test(lower)) uiLangCode = "pa";
-    else if (/kannada/i.test(lower)) uiLangCode = "kn";
-    return {
-      intent: "set_language",
-      engine: "fallback",
-      transcript,
-      englishSummary: `Switching website language`,
-      confidence: 0.95,
-      data: { uiLangCode }
-    };
-  }
-  if (/\b(open|kholo|jao|dikhao|show|go to)\b/i.test(lower) && !/\d+\s*(?:rupay|rupya|rupaye|rs|kilo|kg|gm|g|packet)/i.test(lower)) {
-    let route = "";
-    if (/khatabook|khata/i.test(lower)) route = "/khatabook";
-    else if (/billing|bill page|calculator/i.test(lower)) route = "/billing";
-    else if (/inventory|stock/i.test(lower)) route = "/inventory";
-    else if (/site/i.test(lower)) route = "/sites";
-    else if (/invoice/i.test(lower)) route = "/invoices";
-    else if (/learning|training|staff|sop/i.test(lower)) route = "/learning";
-    else if (/setting|customize/i.test(lower)) route = "/settings";
-    else if (/home|dashboard/i.test(lower)) route = "/dashboard";
-    if (route) {
-      return {
-        intent: "navigate",
-        engine: "fallback",
-        transcript,
-        englishSummary: `Opening ${route.replace("/", "")}`,
-        confidence: 0.95,
-        data: { route }
-      };
-    }
-  }
+  const controlResult = parseControlCommand(transcript, context);
+  if (controlResult) return controlResult;
   if (context.mode === "onboarding") {
     let role = context.role;
     if (/wholesal|distributor|thok/i.test(lower)) role = "wholesaler";
@@ -1071,18 +1163,71 @@ function fallbackParse(transcript, context) {
   }
   const mathResult = parseMathCommand(transcript, context);
   if (mathResult) return mathResult;
-  if (/stock|inventory|add kar|jod do|godown/i.test(lower) && !/udhaar|bill|site/i.test(lower)) {
-    const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z\s]+?)(?:\s+stock|\s+inventory|$)/i);
-    const qty = match ? Number(match[1]) : 10;
-    const unit = match?.[2] || "pcs";
-    const name = translateItemName(match?.[3] || "General Item");
+  if (/stock|inventory|product|item|add\s*kar|add\s*kr|jod\s*do|daal\s*do|godown/i.test(lower) && !/udhaar|bill|site|naam\s+pe/i.test(lower)) {
+    const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z0-9&\s]+?)(?:\s+(?:stock|inventory|add|mein|me|at|₹|rs)|$)/i);
+    const priceMatch = transcript.match(/(?:price|rate|rs\.?|₹|rupaye?)\s*(\d+)|(\d+)\s*(?:rupaye?|rs|₹)\s*(?:each|per|price|rate)?/i);
+    const parsedPrice = priceMatch ? Number(priceMatch[1] || priceMatch[2]) : 0;
+    const rawName = match?.[3]?.trim() || "";
+    const isGenericPhrase = !rawName || /^(product|item|ek product|ek item|new product|new item|general item)$/i.test(rawName);
+    if (isGenericPhrase || !match) {
+      const promptQuestion = localizeMsg(
+        context.language,
+        `${firstName} ji, kaunsa product add karna hai? Uska naam, quantity aur sell price bataiye \u2014 ya neeche form mein bhar dijiye.`,
+        `${firstName} \u091C\u0940, \u0915\u094C\u0928-\u0938\u093E \u092A\u094D\u0930\u094B\u0921\u0915\u094D\u091F \u091C\u094B\u0921\u093C\u0928\u093E \u0939\u0948? \u0909\u0938\u0915\u093E \u0928\u093E\u092E, \u092E\u093E\u0924\u094D\u0930\u093E \u0914\u0930 \u0915\u0940\u092E\u0924 \u092C\u0924\u093E\u0907\u090F \u2014 \u092F\u093E \u0928\u0940\u091A\u0947 \u092B\u0949\u0930\u094D\u092E \u092E\u0947\u0902 \u092D\u0930 \u0926\u0940\u091C\u093F\u090F\u0964`,
+        `${firstName} ji, which product would you like to add? Tell me the name, quantity, and sell price \u2014 or fill them in below.`
+      );
+      return {
+        intent: "inventory_add",
+        engine: "fallback",
+        transcript,
+        englishSummary: promptQuestion,
+        confidence: 0.92,
+        data: {
+          needsMoreInfo: true,
+          missingFields: ["name", "qty", "sellPrice"],
+          promptQuestion,
+          inventoryItem: { name: "", qty: 1, unit: "pcs", sellPrice: 0 }
+        }
+      };
+    }
+    const qty = Number(match[1]);
+    const unit = match[2] || "pcs";
+    const name = translateItemName(rawName);
+    const catalogHit = findBestCatalogMatch(rawName);
+    const sellPrice = parsedPrice || catalogHit?.priceInr || 0;
+    if (sellPrice <= 0) {
+      const promptQuestion = localizeMsg(
+        context.language,
+        `${firstName} ji, ${qty} ${unit} ${name} ka sell price (\u20B9) kitna rakhna hai?`,
+        `${firstName} \u091C\u0940, ${qty} ${unit} ${name} \u0915\u0940 \u092C\u093F\u0915\u094D\u0930\u0940 \u0915\u0940\u092E\u0924 (\u20B9) \u0915\u093F\u0924\u0928\u0940 \u0930\u0916\u0928\u0940 \u0939\u0948?`,
+        `${firstName} ji, what sell price (\u20B9) should I set for ${qty} ${unit} of ${name}?`
+      );
+      return {
+        intent: "inventory_add",
+        engine: "fallback",
+        transcript,
+        englishSummary: promptQuestion,
+        confidence: 0.9,
+        data: {
+          needsMoreInfo: true,
+          missingFields: ["sellPrice"],
+          promptQuestion,
+          inventoryItem: { name, qty, unit, sellPrice: 0 }
+        }
+      };
+    }
     return {
       intent: "inventory_add",
       engine: "fallback",
       transcript,
-      englishSummary: `Add ${qty} ${unit} of ${name} to inventory`,
-      confidence: 0.87,
-      data: { inventoryItem: { name, qty, unit, sellPrice: 50 } }
+      englishSummary: localizeMsg(
+        context.language,
+        `${qty} ${unit} ${name} (\u20B9${sellPrice}/${unit}) inventory mein add kar raha hoon`,
+        `${qty} ${unit} ${name} (\u20B9${sellPrice}/${unit}) \u0907\u0928\u094D\u0935\u0947\u0902\u091F\u0930\u0940 \u092E\u0947\u0902 \u091C\u094B\u0921\u093C \u0930\u0939\u093E \u0939\u0942\u0901`,
+        `Add ${qty} ${unit} of ${name} (\u20B9${sellPrice}/${unit}) to inventory`
+      ),
+      confidence: 0.9,
+      data: { inventoryItem: { name, qty, unit, sellPrice } }
     };
   }
   if (context.role === "field_worker" && (/site|mangwana|chahiye|order|needed|kal/i.test(lower) && !/invoice|bill|charge|service|mr\.?\s/i.test(lower))) {
@@ -1281,6 +1426,50 @@ function recordIpSession(req, db, user, token) {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
 }
+function findBusinessOwner(db, businessName) {
+  const clean = businessName.trim().toLowerCase();
+  if (!clean) return void 0;
+  return db.users.find(
+    (u) => u.staffType === "owner" && u.businessName.trim().toLowerCase() === clean
+  );
+}
+function getEffectiveBusinessOwnerId(db, user) {
+  if (user.staffType !== "staff") return user.id;
+  if (user.ownerId && db.users.some((u) => u.id === user.ownerId)) {
+    return user.ownerId;
+  }
+  const matched = findBusinessOwner(db, user.businessName);
+  if (matched) {
+    user.ownerId = matched.id;
+    return matched.id;
+  }
+  return user.id;
+}
+function buildPersonalizedSops(db, owner) {
+  const ownerInv = db.inventory.filter((i) => i.userId === owner.id);
+  const lowStock = ownerInv.filter((i) => i.stock <= i.lowStockThreshold);
+  const priceGuide = ownerInv.length > 0 ? ownerInv.slice(0, 8).map((i) => `${i.name}: \u20B9${i.sellPrice}/${i.unit} (${i.stock} ${i.unit} in stock)`).join(" \u2022 ") : "Owner has not added inventory items yet.";
+  const autoSops = [
+    {
+      id: `auto-sop-catalog-${owner.id}`,
+      userId: owner.id,
+      title: `${owner.businessName} \u2014 Live Store Catalog & Selling Prices`,
+      category: "AI Personalized Training",
+      content: `Trade: ${owner.subCategory} | Preferred Voice Language: ${owner.language}. Current selling rates: ${priceGuide}`,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    },
+    {
+      id: `auto-sop-stock-${owner.id}`,
+      userId: owner.id,
+      title: `${owner.businessName} \u2014 Low-Stock & Restock Watch`,
+      category: "AI Stock Alert",
+      content: lowStock.length > 0 ? `Low stock items to inform ${owner.name}: ${lowStock.map((i) => `${i.name} (${i.stock} ${i.unit} left)`).join(", ")}.` : `All ${ownerInv.length} tracked items at ${owner.businessName} have healthy stock levels.`,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }
+  ];
+  const savedSops = db.sops.filter((s) => s.userId === owner.id);
+  return [...savedSops, ...autoSops];
+}
 function createApp() {
   const app2 = express();
   app2.set("trust proxy", true);
@@ -1330,7 +1519,7 @@ function createApp() {
     res.json(ollama);
   });
   app2.post("/api/auth/register", (req, res) => {
-    const { name, phone, email, password, businessName } = req.body;
+    const { name, phone, email, password, businessName, staffType } = req.body;
     if (!phone && !email || !password || password.length < 4) {
       res.status(400).json({ error: "Provide phone or email, and a password (min 4 chars)." });
       return;
@@ -1343,19 +1532,22 @@ function createApp() {
       res.status(409).json({ error: "Account already exists with this phone or email." });
       return;
     }
+    const cleanBiz = businessName?.trim() || "My Vaani Business";
+    const matchedOwner = staffType === "staff" ? findBusinessOwner(db, cleanBiz) : void 0;
     const newUser = {
       id: `usr-${crypto2.randomUUID().slice(0, 8)}`,
       name: name?.trim() || "Business Owner",
       phone: phone?.trim() || void 0,
       email: email?.trim() || void 0,
       passwordHash: hashPassword(password),
-      businessName: businessName?.trim() || "My Vaani Business",
-      role: "shopkeeper",
-      staffType: "owner",
-      subCategory: "Kirana / Grocery",
-      modules: TRADE_PRESETS.shopkeeper.defaultModules,
-      language: "Hinglish",
-      onboarded: false,
+      businessName: matchedOwner?.businessName || cleanBiz,
+      role: matchedOwner?.role || "shopkeeper",
+      staffType: staffType === "staff" ? "staff" : "owner",
+      ownerId: matchedOwner?.id,
+      subCategory: matchedOwner?.subCategory || "Kirana / Grocery",
+      modules: matchedOwner?.modules || TRADE_PRESETS.shopkeeper.defaultModules,
+      language: matchedOwner?.language || "Hinglish",
+      onboarded: Boolean(matchedOwner),
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     db.users.push(newUser);
@@ -1530,8 +1722,18 @@ function createApp() {
     if (modules && modules.length > 0) user.modules = modules;
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
-    user.onboarded = true;
     const db = loadDb();
+    if (user.staffType === "staff") {
+      const matchedOwner = findBusinessOwner(db, user.businessName);
+      if (matchedOwner) {
+        user.ownerId = matchedOwner.id;
+        user.businessName = matchedOwner.businessName;
+        user.role = matchedOwner.role;
+        user.subCategory = matchedOwner.subCategory;
+        user.modules = matchedOwner.modules;
+      }
+    }
+    user.onboarded = true;
     const token = signSessionToken(user);
     db.sessions[token] = user.id;
     recordIpSession(req, db, user, token);
@@ -1563,17 +1765,21 @@ function createApp() {
       return;
     }
     const db = loadDb();
-    const userSops = db.sops.filter((s) => s.userId === user.id);
-    const userInventory = db.inventory.filter((i) => i.userId === user.id);
-    const userKhata = db.khata.filter((k) => k.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const owner = db.users.find((u) => u.id === ownerId) || user;
+    const isStaff = user.staffType === "staff";
+    const userSops = buildPersonalizedSops(db, owner);
+    const userInventory = db.inventory.filter((i) => i.userId === ownerId).map((i) => isStaff ? { ...i, costPrice: 0 } : i);
+    const userKhata = db.khata.filter((k) => k.userId === ownerId).map((k) => isStaff ? { ...k, profitAmount: 0 } : k);
     const result = await parseVoiceCommand(transcript, {
-      role: user.role,
-      subCategory: user.subCategory,
+      role: owner.role,
+      staffType: user.staffType,
+      subCategory: owner.subCategory,
       language: user.language,
       mode: mode ?? "workspace",
       sops: userSops,
       userName: user.name,
-      businessName: user.businessName,
+      businessName: owner.businessName,
       inventory: userInventory,
       khata: userKhata
     });
@@ -1583,13 +1789,14 @@ function createApp() {
     const user = req.user;
     const parsed = req.body;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const today = todayISO();
     if (parsed.intent === "bill" || parsed.intent === "udhaar") {
       const items = parsed.data.items ?? [];
       let totalProfit = 0;
       for (const item of items) {
         const inv = db.inventory.find(
-          (i) => i.userId === user.id && i.name.toLowerCase().includes(item.name.toLowerCase().split(" ")[0])
+          (i) => i.userId === ownerId && i.name.toLowerCase().includes(item.name.toLowerCase().split(" ")[0])
         );
         if (inv) {
           inv.stock = Math.max(0, Math.round((inv.stock - item.qty) * 100) / 100);
@@ -1606,7 +1813,7 @@ function createApp() {
       ) / 100;
       const entry = {
         id: `kh-${crypto2.randomUUID().slice(0, 8)}`,
-        userId: user.id,
+        userId: ownerId,
         type: parsed.intent === "udhaar" || parsed.data.isUdhaar ? "udhaar" : "sale",
         customerName: parsed.data.customerName || (parsed.intent === "udhaar" ? "Credit Customer" : "Walk-in"),
         description: parsed.englishSummary,
@@ -1619,13 +1826,14 @@ function createApp() {
       };
       db.khata.unshift(entry);
       saveDb();
-      res.json({ executed: true, khataEntry: entry });
+      const safeEntry = user.staffType === "staff" ? { ...entry, profitAmount: 0 } : entry;
+      res.json({ executed: true, khataEntry: safeEntry });
       return;
     }
     if (parsed.intent === "inventory_add" && parsed.data.inventoryItem) {
       const incoming = parsed.data.inventoryItem;
       const existing = db.inventory.find(
-        (i) => i.userId === user.id && i.name.toLowerCase() === incoming.name.toLowerCase()
+        (i) => i.userId === ownerId && i.name.toLowerCase() === incoming.name.toLowerCase()
       );
       if (existing) {
         existing.stock += incoming.qty;
@@ -1636,7 +1844,7 @@ function createApp() {
       }
       const created = {
         id: `inv-${crypto2.randomUUID().slice(0, 8)}`,
-        userId: user.id,
+        userId: ownerId,
         name: incoming.name,
         stock: incoming.qty,
         unit: incoming.unit || "pcs",
@@ -1776,15 +1984,18 @@ function createApp() {
   app2.get("/api/inventory", requireAuth, (req, res) => {
     const user = req.user;
     const db = loadDb();
-    res.json({ items: db.inventory.filter((i) => i.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const items = db.inventory.filter((i) => i.userId === ownerId).map((i) => user.staffType === "staff" ? { ...i, costPrice: 0 } : i);
+    res.json({ items });
   });
   app2.post("/api/inventory", requireAuth, (req, res) => {
     const user = req.user;
     const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const item = {
       id: `inv-${crypto2.randomUUID().slice(0, 8)}`,
-      userId: user.id,
+      userId: ownerId,
       name,
       stock: Number(stock) || 0,
       unit: unit || "pcs",
@@ -1802,7 +2013,8 @@ function createApp() {
     const { id } = req.params;
     const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
     const db = loadDb();
-    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === ownerId);
     if (idx === -1) return res.status(404).json({ error: "Item not found" });
     db.inventory[idx] = {
       ...db.inventory[idx],
@@ -1821,7 +2033,8 @@ function createApp() {
     const user = req.user;
     const { id } = req.params;
     const db = loadDb();
-    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const idx = db.inventory.findIndex((i) => i.id === id && i.userId === ownerId);
     if (idx === -1) return res.status(404).json({ error: "Item not found" });
     db.inventory.splice(idx, 1);
     saveDb();
@@ -1832,28 +2045,36 @@ function createApp() {
     const user = req.user;
     const dateFilter = typeof req.query.date === "string" ? req.query.date : "";
     const db = loadDb();
-    const allEntries = db.khata.filter((k) => k.userId === user.id);
-    const entries = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
-    const totalSales = entries.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0);
-    const totalUdhaar = entries.filter((e) => e.type === "udhaar").reduce(
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const isStaff = user.staffType === "staff";
+    const allEntries = db.khata.filter((k) => k.userId === ownerId);
+    const filtered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+    const entries = isStaff ? filtered.map((e) => ({
+      ...e,
+      profitAmount: 0,
+      items: e.items.map((it) => ({ ...it, costAmount: void 0 }))
+    })) : filtered;
+    const totalSales = isStaff ? 0 : filtered.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0);
+    const totalUdhaar = filtered.filter((e) => e.type === "udhaar").reduce(
       (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
       0
     );
     const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
-    const totalExpenses = entries.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0);
-    const netProfit = entries.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
+    const totalExpenses = isStaff ? 0 : filtered.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0);
+    const netProfit = isStaff ? 0 : filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
     res.json({
       entries,
-      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit }
+      summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit, confidentialHidden: isStaff }
     });
   });
   app2.post("/api/khata", requireAuth, (req, res) => {
     const user = req.user;
     const { type, customerName, description, totalAmount, profitAmount, date, items, gstTotal } = req.body;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const entry = {
       id: `kh-${crypto2.randomUUID().slice(0, 8)}`,
-      userId: user.id,
+      userId: ownerId,
       type: type || "sale",
       customerName: customerName || "Walk-in",
       description: description || "Manual entry",
@@ -1877,7 +2098,8 @@ function createApp() {
       return;
     }
     const db = loadDb();
-    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === ownerId);
     if (!entry) {
       res.status(404).json({ error: "Udhaar entry not found." });
       return;
@@ -1903,12 +2125,14 @@ function createApp() {
   app2.get("/api/sites/materials", requireAuth, (req, res) => {
     const user = req.user;
     const db = loadDb();
-    res.json({ materials: db.siteMaterials.filter((m) => m.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    res.json({ materials: db.siteMaterials.filter((m) => m.userId === ownerId) });
   });
   app2.patch("/api/sites/materials/:id", requireAuth, (req, res) => {
     const user = req.user;
     const db = loadDb();
-    const item = db.siteMaterials.find((m) => m.id === req.params.id && m.userId === user.id);
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const item = db.siteMaterials.find((m) => m.id === req.params.id && m.userId === ownerId);
     if (!item) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -1920,20 +2144,24 @@ function createApp() {
   app2.get("/api/invoices", requireAuth, (req, res) => {
     const user = req.user;
     const db = loadDb();
-    res.json({ invoices: db.invoices.filter((inv) => inv.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    res.json({ invoices: db.invoices.filter((inv) => inv.userId === ownerId) });
   });
   app2.get("/api/sops", requireAuth, (req, res) => {
     const user = req.user;
     const db = loadDb();
-    res.json({ sops: db.sops.filter((s) => s.userId === user.id) });
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const owner = db.users.find((u) => u.id === ownerId) || user;
+    res.json({ sops: buildPersonalizedSops(db, owner) });
   });
   app2.post("/api/sops", requireAuth, (req, res) => {
     const user = req.user;
     const { title, category, content } = req.body;
     const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
     const sop = {
       id: `sop-${crypto2.randomUUID().slice(0, 8)}`,
-      userId: user.id,
+      userId: ownerId,
       title: title || "New SOP",
       category: category || "General",
       content: content || "",

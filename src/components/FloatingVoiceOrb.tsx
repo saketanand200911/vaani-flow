@@ -63,6 +63,7 @@ export default function FloatingVoiceOrb({
   const [savedBill, setSavedBill] = useState<KhataEntry | null>(null);
   const [savedInvoice, setSavedInvoice] = useState<FieldInvoice | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [invDraft, setInvDraft] = useState<{ name: string; qty: string; unit: string; sellPrice: string } | null>(null);
 
   const { listening, speaking, error: micError, startListening, stopListening, speakText } =
     useSpeechInput(voiceLang);
@@ -118,6 +119,19 @@ export default function FloatingVoiceOrb({
         return;
       }
 
+      if (parsed.intent === 'inventory_add' && parsed.data.needsMoreInfo) {
+        const item = parsed.data.inventoryItem;
+        setInvDraft({
+          name: item?.name || '',
+          qty: String(item?.qty || 1),
+          unit: item?.unit || 'pcs',
+          sellPrice: item?.sellPrice ? String(item.sellPrice) : '',
+        });
+        setPreview(parsed);
+        speakText(parsed.data.promptQuestion || parsed.englishSummary);
+        return;
+      }
+
       const res = await apiFetch<{
         executed: boolean;
         khataEntry?: KhataEntry;
@@ -164,7 +178,12 @@ export default function FloatingVoiceOrb({
           body: JSON.stringify({ transcript: text, mode: 'workspace' }),
         });
 
-        if (isHandsFree && autoExecute) {
+        if (
+          (isHandsFree && autoExecute) ||
+          parsed.intent === 'navigate' ||
+          parsed.intent === 'set_language' ||
+          parsed.intent === 'download_pdf'
+        ) {
           await executeResult(parsed);
         } else {
           setPreview(parsed);
@@ -172,6 +191,15 @@ export default function FloatingVoiceOrb({
             speakText(`Total is ${parsed.data.calcResult}`);
           } else if (parsed.intent === 'staff_learn' && parsed.data.answer) {
             speakText(parsed.data.answer);
+          } else if (parsed.intent === 'inventory_add' && parsed.data.needsMoreInfo) {
+            const item = parsed.data.inventoryItem;
+            setInvDraft({
+              name: item?.name || '',
+              qty: String(item?.qty || 1),
+              unit: item?.unit || 'pcs',
+              sellPrice: item?.sellPrice ? String(item.sellPrice) : '',
+            });
+            speakText(parsed.data.promptQuestion || parsed.englishSummary);
           }
         }
       } catch (err) {
@@ -308,7 +336,73 @@ export default function FloatingVoiceOrb({
                   ))}
                 </ul>
               )}
-              {preview.intent !== 'calculate' && preview.intent !== 'staff_learn' && (
+              {preview.intent === 'inventory_add' && preview.data.needsMoreInfo && invDraft && (
+                <div className="mt-2.5 space-y-2 rounded-lg border border-[#DCE9DD] bg-white p-2.5">
+                  <input
+                    type="text"
+                    placeholder="Product name (e.g. Maggi, Tata Salt)"
+                    value={invDraft.name}
+                    onChange={(e) => setInvDraft({ ...invDraft, name: e.target.value })}
+                    className="w-full rounded-lg border border-[#DFD4C7] px-2.5 py-1.5 text-xs text-[#292820]"
+                  />
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <input
+                      type="number"
+                      placeholder="Qty"
+                      value={invDraft.qty}
+                      onChange={(e) => setInvDraft({ ...invDraft, qty: e.target.value })}
+                      className="rounded-lg border border-[#DFD4C7] px-2 py-1.5 text-xs text-[#292820]"
+                    />
+                    <select
+                      value={invDraft.unit}
+                      onChange={(e) => setInvDraft({ ...invDraft, unit: e.target.value })}
+                      className="rounded-lg border border-[#DFD4C7] px-2 py-1.5 text-xs text-[#292820]"
+                    >
+                      <option value="pcs">pcs</option>
+                      <option value="kg">kg</option>
+                      <option value="gm">gm</option>
+                      <option value="packet">packet</option>
+                      <option value="litre">litre</option>
+                    </select>
+                    <input
+                      type="number"
+                      placeholder="Price ₹"
+                      value={invDraft.sellPrice}
+                      onChange={(e) => setInvDraft({ ...invDraft, sellPrice: e.target.value })}
+                      className="rounded-lg border border-[#DFD4C7] px-2 py-1.5 text-xs text-[#292820]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || !invDraft.name.trim()}
+                    onClick={async () => {
+                      const qtyNum = Number(invDraft.qty) || 1;
+                      const priceNum = Number(invDraft.sellPrice) || 0;
+                      const summary = `Adding ${qtyNum} ${invDraft.unit} of ${invDraft.name.trim()} at ₹${priceNum}`;
+                      const completed: VoiceParseResult = {
+                        ...preview,
+                        englishSummary: summary,
+                        data: {
+                          inventoryItem: {
+                            name: invDraft.name.trim(),
+                            qty: qtyNum,
+                            unit: invDraft.unit,
+                            sellPrice: priceNum,
+                          },
+                        },
+                      };
+                      setInvDraft(null);
+                      await executeResult(completed);
+                    }}
+                    className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-1.5 text-xs font-bold text-white hover:bg-[#203D2D] disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Repeat &amp; Add Product
+                  </button>
+                </div>
+              )}
+              {preview.intent !== 'calculate' &&
+                preview.intent !== 'staff_learn' &&
+                !(preview.intent === 'inventory_add' && preview.data.needsMoreInfo) && (
                 <button
                   type="button"
                   disabled={busy}

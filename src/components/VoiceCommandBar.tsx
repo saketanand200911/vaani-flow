@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Mic, MicOff, Send, CheckCircle2, X, Sparkles } from 'lucide-react';
 import type { SupportedLanguage, UserRole, VoiceParseResult } from '../../shared/types';
 import { TRADE_PRESETS } from '../../shared/tradeConfig';
@@ -21,7 +22,8 @@ export default function VoiceCommandBar({
   onExecuted,
   showOrb = false,
 }: Props) {
-  const { uiLang } = useAuth();
+  const { uiLang, setUiLang } = useAuth();
+  const navigate = useNavigate();
   const t = UI_TEXT[uiLang];
   const [transcript, setTranscript] = useState('');
   const [parsing, setParsing] = useState(false);
@@ -51,6 +53,22 @@ export default function VoiceCommandBar({
         method: 'POST',
         body: JSON.stringify({ transcript: text, mode: 'workspace' }),
       });
+      if (res.intent === 'navigate' && res.data.route) {
+        setStatusMsg(res.englishSummary);
+        speakText(res.englishSummary);
+        navigate(res.data.route);
+        setPreview(null);
+        setTranscript('');
+        return;
+      }
+      if (res.intent === 'set_language' && res.data.uiLangCode) {
+        setUiLang(res.data.uiLangCode);
+        setStatusMsg(res.englishSummary);
+        speakText(res.englishSummary);
+        setPreview(null);
+        setTranscript('');
+        return;
+      }
       if (res.intent === 'calculate' && res.data.calcResult !== undefined) {
         setPreview(res);
         speakText(`Total is ${res.data.calcResult}`);
@@ -59,6 +77,11 @@ export default function VoiceCommandBar({
       if (res.intent === 'staff_learn' && res.data.answer) {
         setPreview(res);
         speakText(res.data.answer);
+        return;
+      }
+      if (res.intent === 'inventory_add' && res.data.needsMoreInfo) {
+        setPreview(res);
+        speakText(res.data.promptQuestion || res.englishSummary);
         return;
       }
       if (autoSave && (res.intent === 'bill' || res.intent === 'udhaar' || res.intent === 'inventory_add' || res.intent === 'site_material' || res.intent === 'field_invoice')) {

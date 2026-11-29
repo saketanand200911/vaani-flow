@@ -351,7 +351,8 @@ export default function InventoryPage() {
                   <div>
                     <div className="font-bold text-[#292820]">{item.name}</div>
                     <div className="text-xs text-[#77736B]">
-                      Sell: ₹{item.sellPrice}/{item.unit} • Cost: ₹{item.costPrice}/{item.unit}
+                      Sell: ₹{item.sellPrice}/{item.unit}
+                      {user.staffType !== 'staff' ? ` • Cost: ₹${item.costPrice}/${item.unit}` : ''}
                     </div>
                   </div>
                 </div>

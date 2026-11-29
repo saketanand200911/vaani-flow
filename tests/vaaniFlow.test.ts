@@ -115,6 +115,33 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
   assert.equal(nav.intent, 'navigate');
   assert.equal(nav.data.route, '/khatabook');
 
+  const navHindiInflection = fallbackParse('khatabook kholne', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hindi',
+  });
+  assert.equal(navHindiInflection.intent, 'navigate');
+  assert.equal(navHindiInflection.data.route, '/khatabook');
+
+  const interactiveAdd = fallbackParse('ek product add kr', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+    userName: 'Saket Anand',
+  });
+  assert.equal(interactiveAdd.intent, 'inventory_add');
+  assert.equal(interactiveAdd.data.needsMoreInfo, true);
+
+  const staffProfitBlock = fallbackParse('Mera aaj ka profit kitna hai?', {
+    role: 'shopkeeper',
+    staffType: 'staff',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+    userName: 'Rakesh',
+  });
+  assert.equal(staffProfitBlock.intent, 'staff_learn');
+  assert.ok(staffProfitBlock.data.answer?.includes('confidential'));
+
   const lang = fallbackParse('Website Hindi mein karo', {
     role: 'shopkeeper',
     subCategory: 'Kirana / Grocery',

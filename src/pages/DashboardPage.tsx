@@ -261,6 +261,7 @@ export default function DashboardPage() {
                 </div>
               </InteractiveTiltCard>
 
+              {user.staffType !== 'staff' && (
               <InteractiveTiltCard maxTilt={3}>
                 <div className="vf-card vf-card-interactive h-full p-4 sm:p-5">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#77736B]">
@@ -277,6 +278,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </InteractiveTiltCard>
+              )}
 
               <InteractiveTiltCard maxTilt={3}>
                 <div className="vf-card vf-card-interactive h-full p-4 sm:p-5">
@@ -440,6 +442,7 @@ export default function DashboardPage() {
 
         {/* Analytics + Recent Transactions + Inventory Overview */}
         <section aria-label="Analytics and activity" className="vf-analytics-grid">
+          {user.staffType !== 'staff' ? (
           <div className="vf-card min-w-0 p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#DFD4C7] pb-3">
               <div>
@@ -521,6 +524,15 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+          ) : (
+            <div className="vf-card flex flex-col justify-center p-6 text-center">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#668875]">Store Staff View</div>
+              <div className="mt-1 text-base font-extrabold text-[#292820]">{user.businessName}</div>
+              <p className="mt-2 text-xs text-[#77736B]">
+                You have full access to billing, inventory, udhaar tracking, and AI-personalized Staff Learning. Profit &amp; Loss reports are restricted to the business owner.
+              </p>
+            </div>
+          )}
 
           <div className="min-w-0 space-y-5">
             {/* Recent Transactions */}

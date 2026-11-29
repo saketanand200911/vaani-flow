@@ -38,6 +38,7 @@ export default function AuthPage() {
   const [tab, setTab] = useState<'login' | 'register'>(initialMode);
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
+  const [staffType, setStaffType] = useState<'owner' | 'staff'>('owner');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [identifier, setIdentifier] = useState('');
@@ -143,14 +144,15 @@ export default function AuthPage() {
         const user = await login(identifier, password);
         navigate(user.onboarded ? '/dashboard' : '/onboarding');
       } else {
-        await register({
+        const user = await register({
           name,
           phone: phone || undefined,
           email: email || undefined,
           password,
           businessName,
+          staffType,
         });
-        navigate('/onboarding');
+        navigate(user.onboarded ? '/dashboard' : '/onboarding');
       }
     } catch (err) {
       setError((err as Error).message);
@@ -297,16 +299,44 @@ export default function AuthPage() {
                   />
                 </div>
                 <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#292820]">Account Type</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setStaffType('owner')}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        staffType === 'owner'
+                          ? 'border-[#294B38] bg-[#DCE9DD] text-[#294B38]'
+                          : 'border-[#DFD4C7] bg-white text-[#77736B]'
+                      }`}
+                    >
+                      Business Owner
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStaffType('staff')}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        staffType === 'staff'
+                          ? 'border-[#294B38] bg-[#DCE9DD] text-[#294B38]'
+                          : 'border-[#DFD4C7] bg-white text-[#77736B]'
+                      }`}
+                    >
+                      Store Staff Member
+                    </button>
+                  </div>
+                </div>
+                <div>
                   <label className="mb-1 block text-xs font-semibold text-[#292820]">
-                    Shop / Business / Work Name
+                    {staffType === 'staff' ? "Owner's Registered Business Name (to join store)" : 'Shop / Business / Work Name'}
                   </label>
                   <VoiceInput
                     type="text"
+                    required={staffType === 'staff'}
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     onVoiceValue={(v) => setBusinessName(v)}
                     leftIcon={<Building2 className="h-4 w-4" />}
-                    placeholder="e.g., Sharma Kirana Store"
+                    placeholder={staffType === 'staff' ? 'e.g., Saket Anand Business' : 'e.g., Sharma Kirana Store'}
                   />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
