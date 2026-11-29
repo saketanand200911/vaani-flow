@@ -99,3 +99,7 @@ create table if not exists vf_sops (
 );
 
 create index if not exists idx_vf_sops_user on vf_sops (user_id);
+
+grant usage on schema public to service_role;
+grant all on table vf_users, vf_ip_sessions, vf_inventory, vf_khata, vf_site_materials, vf_invoices, vf_sops to service_role;
+
