@@ -242,7 +242,7 @@ export default function LandingPage() {
             <span className="text-lg font-extrabold tracking-tight text-[#FFFFFF]">VaaniFlow</span>
           </a>
 
-          <nav className="hidden items-center gap-8 text-sm font-medium text-[#EAE0D4] md:flex">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-8 text-sm font-medium text-[#EAE0D4] md:flex">
             <a href="#home" className="transition-colors hover:text-[#FFFFFF]">
               Home
             </a>
@@ -311,6 +311,7 @@ export default function LandingPage() {
         )}
       </header>
 
+      <main>
       {/* Warm Ivory Hero with Interactive 3D Sculpture */}
       <section id="home" className="relative overflow-hidden bg-[#F5F1EA] pb-14 pt-8 sm:pb-20 sm:pt-14">
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10">
@@ -564,9 +565,9 @@ export default function LandingPage() {
           </div>
 
           <div className="vf-card mt-14 p-7 text-center sm:p-11">
-            <h3 className="vf-section-title font-extrabold text-[#292820]">
+            <h2 className="vf-section-title font-extrabold text-[#292820]">
               Ready to run your business by voice?
-            </h3>
+            </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-[#77736B] sm:text-base">
               Start free with voice-guided onboarding tailored to your shop, warehouse, or field team.
             </p>

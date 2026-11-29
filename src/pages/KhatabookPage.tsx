@@ -176,41 +176,7 @@ export default function KhatabookPage() {
                   <th className="py-2 text-right">Invoice</th>
                 </tr>
               </thead>
- Changes
               <tbody className="divide-y divide-[#EAE0D4]">
-                {entries.map((k) => (
-                  <tr key={k.id} className="hover:bg-[#F5F1EA]/70">
-                    <td className="py-3 pr-3 font-medium text-[#77736B]">{k.date}</td>
-                    <td className="py-3 pr-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 font-bold uppercase ${
-                          k.type === 'udhaar' ? 'bg-amber-100 text-amber-800' : 'bg-[#DCE9DD] text-[#294B38]'
-                        }`}
-                      >
-                        {k.type}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3 font-semibold text-[#292820]">{k.customerName}</td>
-                    <td className="py-3 pr-3 text-[#77736B]">
-                      {k.items.length > 0
-                        ? k.items.map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ')
-                        : k.description}
-                    </td>
-                    <td className="py-3 pr-3 text-right font-bold text-[#292820]">₹{k.totalAmount}</td>
-                    <td className="py-3 pr-3 text-right font-semibold text-[#294B38]">+₹{k.profitAmount}</td>
-                    <td className="py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => downloadKhataBillPdf(k, user.businessName)}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#DFD4C7] bg-[#F5F1EA] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#DCE9DD]"
-                      >
-                        <FileDown className="h-3.5 w-3.5" /> PDF
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-              <tbody className="divide-y divide-[#E5E8E2]">
                 {entries.map((k) => {
                   const isUdhaar = k.type === 'udhaar';
                   const paidAmount = Math.min(
@@ -307,7 +273,6 @@ export default function KhatabookPage() {
                     </tr>
                   );
                 })}
- main
               </tbody>
             </table>
           </div>
