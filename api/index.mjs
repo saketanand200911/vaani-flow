@@ -213,49 +213,65 @@ async function hydrateDbFromSupabase(db) {
     console.warn("[supabase] hydrate error:", err.message);
   }
 }
+async function safeUpsert(client, table, rows) {
+  if (rows.length === 0) return;
+  let current = rows;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { error } = await client.from(table).upsert(current, { onConflict: "id" });
+    if (!error) return;
+    const msg = error.message || "";
+    const m = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column [a-z0-9_]+\.([a-z0-9_]+) does not exist/i);
+    if (!m) {
+      console.warn(`[supabase] upsert ${table} error:`, msg);
+      return;
+    }
+    const missingCol = m[1];
+    current = current.map((r) => {
+      const copy = { ...r };
+      delete copy[missingCol];
+      return copy;
+    });
+  }
+}
 async function syncStateToSupabase(db) {
   const client = getSupabaseClient();
   if (!client) return;
   try {
-    if (db.users.length > 0) {
-      await client.from("vf_users").upsert(db.users.map(mapUserToRow), { onConflict: "id" });
-    }
-    if (db.inventory.length > 0) {
-      await client.from("vf_inventory").upsert(
-        db.inventory.map((i) => ({
-          id: i.id,
-          user_id: i.userId,
-          name: i.name,
-          stock: i.stock,
-          unit: i.unit,
-          cost_price: i.costPrice,
-          sell_price: i.sellPrice,
-          low_stock_threshold: i.lowStockThreshold,
-          updated_at: i.updatedAt
-        })),
-        { onConflict: "id" }
-      );
-    }
-    if (db.khata.length > 0) {
-      await client.from("vf_khata").upsert(
-        db.khata.map((k) => ({
-          id: k.id,
-          user_id: k.userId,
-          type: k.type,
-          customer_name: k.customerName,
-          description: k.description,
-          items: k.items,
-          total_amount: k.totalAmount,
-          paid_amount: k.paidAmount ?? null,
-          payment_method: k.paymentMethod ?? null,
-          gst_total: k.gstTotal ?? null,
-          profit_amount: k.profitAmount,
-          date: k.date,
-          created_at: k.createdAt
-        })),
-        { onConflict: "id" }
-      );
-    }
+    await safeUpsert(client, "vf_users", db.users.map(mapUserToRow));
+    await safeUpsert(
+      client,
+      "vf_inventory",
+      db.inventory.map((i) => ({
+        id: i.id,
+        user_id: i.userId,
+        name: i.name,
+        stock: i.stock,
+        unit: i.unit,
+        cost_price: i.costPrice,
+        sell_price: i.sellPrice,
+        low_stock_threshold: i.lowStockThreshold,
+        updated_at: i.updatedAt
+      }))
+    );
+    await safeUpsert(
+      client,
+      "vf_khata",
+      db.khata.map((k) => ({
+        id: k.id,
+        user_id: k.userId,
+        type: k.type,
+        customer_name: k.customerName,
+        description: k.description,
+        items: k.items,
+        total_amount: k.totalAmount,
+        paid_amount: k.paidAmount ?? null,
+        payment_method: k.paymentMethod ?? null,
+        gst_total: k.gstTotal ?? null,
+        profit_amount: k.profitAmount,
+        date: k.date,
+        created_at: k.createdAt
+      }))
+    );
     if (db.siteMaterials.length > 0) {
       await client.from("vf_site_materials").upsert(
         db.siteMaterials.map((s) => ({
