@@ -772,6 +772,108 @@ async function sendSmsOtp(rawPhone) {
   };
 }
 
+// server/cashfree.ts
+var API_VERSION = "2023-08-01";
+function getCashfreeConfig() {
+  const clientId = process.env.CASHFREE_CLIENT_ID;
+  const clientSecret = process.env.CASHFREE_CLIENT_SECRET;
+  if (!clientId || !clientSecret || clientId.startsWith("your-")) return null;
+  const isSandbox = clientId.startsWith("TEST") || clientSecret.includes("_test_");
+  return {
+    clientId,
+    clientSecret,
+    baseUrl: isSandbox ? "https://sandbox.cashfree.com/pg" : "https://api.cashfree.com/pg"
+  };
+}
+async function createCashfreeUpiOrder(params) {
+  const cfg = getCashfreeConfig();
+  if (!cfg) return { ok: false, error: "Cashfree credentials not configured." };
+  const orderId = `VF_${params.entryId.replace(/[^a-zA-Z0-9_-]/g, "")}_${Date.now()}`;
+  const cleanPhone = (params.customerPhone || "9999999999").replace(/\D/g, "").slice(-10) || "9999999999";
+  const amount = Math.max(1, Math.round(params.amount * 100) / 100);
+  try {
+    const orderRes = await fetch(`${cfg.baseUrl}/orders`, {
+      method: "POST",
+      headers: {
+        "x-client-id": cfg.clientId,
+        "x-client-secret": cfg.clientSecret,
+        "x-api-version": API_VERSION,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        order_id: orderId,
+        order_amount: amount,
+        order_currency: "INR",
+        customer_details: {
+          customer_id: `cust_${params.entryId.replace(/[^a-zA-Z0-9_-]/g, "")}`,
+          customer_name: params.customerName || "Walk-in Customer",
+          customer_phone: cleanPhone
+        },
+        order_meta: {
+          payment_methods: "upi"
+        },
+        order_tags: {
+          entryId: params.entryId
+        },
+        order_note: `VaaniFlow Bill ${params.entryId}`
+      })
+    });
+    const orderJson = await orderRes.json().catch(() => ({}));
+    if (!orderRes.ok || !orderJson.payment_session_id) {
+      return {
+        ok: false,
+        error: orderJson.message || `Cashfree order failed (${orderRes.status})`
+      };
+    }
+    const sessionRes = await fetch(`${cfg.baseUrl}/orders/sessions`, {
+      method: "POST",
+      headers: {
+        "x-api-version": API_VERSION,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        payment_session_id: orderJson.payment_session_id,
+        payment_method: {
+          upi: {
+            channel: "qrcode"
+          }
+        }
+      })
+    });
+    const sessionJson = await sessionRes.json().catch(() => ({}));
+    const qrPayload = sessionJson.data?.payload?.qrcode || sessionJson.data?.payload?.default || void 0;
+    return {
+      ok: true,
+      orderId: orderJson.order_id || orderId,
+      paymentSessionId: orderJson.payment_session_id,
+      qrPayload,
+      qrUrl: sessionJson.data?.url,
+      mode: cfg.baseUrl.includes("sandbox") ? "sandbox" : "production"
+    };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+async function fetchCashfreeOrderStatus(orderId) {
+  const cfg = getCashfreeConfig();
+  if (!cfg) return { paid: false, status: "UNCONFIGURED" };
+  try {
+    const res = await fetch(`${cfg.baseUrl}/orders/${encodeURIComponent(orderId)}`, {
+      headers: {
+        "x-client-id": cfg.clientId,
+        "x-client-secret": cfg.clientSecret,
+        "x-api-version": API_VERSION
+      }
+    });
+    if (!res.ok) return { paid: false, status: `HTTP_${res.status}` };
+    const json = await res.json();
+    const status = json.order_status || "ACTIVE";
+    return { paid: status === "PAID", status };
+  } catch {
+    return { paid: false, status: "ERROR" };
+  }
+}
+
 // server/index.ts
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -2346,6 +2448,62 @@ function createApp() {
     }
     saveDb();
     res.json({ ok: true, paid: true, entry });
+  });
+  app2.post("/api/payments/cashfree/create", requireAuth, async (req, res) => {
+    const user = req.user;
+    const { entryId, amount, customerName } = req.body || {};
+    if (!entryId || !amount || amount <= 0) {
+      res.status(400).json({ ok: false, error: "entryId and positive amount are required." });
+      return;
+    }
+    if (!getCashfreeConfig()) {
+      res.json({ ok: false, configured: false });
+      return;
+    }
+    const result = await createCashfreeUpiOrder({
+      entryId,
+      amount,
+      customerName,
+      customerPhone: user.phone
+    });
+    res.json({ configured: true, ...result });
+  });
+  app2.get("/api/payments/cashfree/status/:orderId", requireAuth, async (req, res) => {
+    const user = req.user;
+    const orderId = String(req.params.orderId);
+    const entryId = typeof req.query.entryId === "string" ? req.query.entryId : "";
+    const cf = await fetchCashfreeOrderStatus(orderId);
+    if (cf.paid && entryId) {
+      const db = loadDb();
+      const ownerId = getEffectiveBusinessOwnerId(db, user);
+      const entry = db.khata.find((k) => k.id === entryId && k.userId === ownerId);
+      if (entry) {
+        entry.paidAmount = entry.totalAmount;
+        if (!/\(Paid via /i.test(entry.description)) {
+          entry.description = `${entry.description} (Paid via Cashfree UPI \xB7 ${orderId})`;
+        }
+        saveDb();
+      }
+    }
+    res.json(cf);
+  });
+  app2.post("/api/payments/cashfree/webhook", (req, res) => {
+    const body = req.body || {};
+    const status = body.data?.payment?.payment_status;
+    const orderId = body.data?.order?.order_id || "";
+    const entryId = body.data?.order?.order_tags?.entryId || (orderId.startsWith("VF_") ? orderId.split("_")[1] : "");
+    if ((status === "SUCCESS" || body.type === "PAYMENT_SUCCESS_WEBHOOK") && entryId) {
+      const db = loadDb();
+      const entry = db.khata.find((k) => k.id === entryId);
+      if (entry) {
+        entry.paidAmount = entry.totalAmount;
+        if (!/\(Paid via /i.test(entry.description)) {
+          entry.description = `${entry.description} (Paid via Cashfree UPI \xB7 ${orderId})`;
+        }
+        saveDb();
+      }
+    }
+    res.json({ received: true });
   });
   app2.get("/api/sites/materials", requireAuth, (req, res) => {
     const user = req.user;

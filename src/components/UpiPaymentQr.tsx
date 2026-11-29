@@ -37,6 +37,8 @@ export default function UpiPaymentQr({
   onPaymentDetected,
 }: UpiPaymentQrProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [cashfreeOrderId, setCashfreeOrderId] = useState<string | null>(null);
+  const [gatewayMode, setGatewayMode] = useState<'cashfree' | 'direct'>('direct');
   const [secondsLeft, setSecondsLeft] = useState(FIVE_MINUTES_SEC);
   const [nonce, setNonce] = useState(() => Date.now());
   const [markingPaid, setMarkingPaid] = useState(false);
@@ -62,6 +64,49 @@ export default function UpiPaymentQr({
   }, [vpa, exactAmount, user.businessName, user.name, entryId, nonce, note, customerName]);
 
   const generateQr = useCallback(async () => {
+    if (exactAmount <= 0) {
+      setQrDataUrl('');
+      return;
+    }
+
+    if (entryId) {
+      try {
+        const cf = await apiFetch<{
+          ok: boolean;
+          orderId?: string;
+          qrPayload?: string;
+          qrUrl?: string;
+        }>('/api/payments/cashfree/create', {
+          method: 'POST',
+          body: JSON.stringify({
+            entryId,
+            amount: exactAmount,
+            customerName,
+          }),
+        });
+        if (cf.ok && cf.orderId && (cf.qrPayload || cf.qrUrl)) {
+          setCashfreeOrderId(cf.orderId);
+          setGatewayMode('cashfree');
+          const payload = cf.qrPayload || cf.qrUrl || '';
+          if (payload.startsWith('data:image/')) {
+            setQrDataUrl(payload);
+            return;
+          }
+          const url = await QRCode.toDataURL(payload, {
+            width: 260,
+            margin: 2,
+            color: { dark: '#292820', light: '#FFFFFF' },
+          });
+          setQrDataUrl(url);
+          return;
+        }
+      } catch {
+        // fall back to direct merchant UPI QR
+      }
+    }
+
+    setCashfreeOrderId(null);
+    setGatewayMode('direct');
     if (!upiUri) {
       setQrDataUrl('');
       return;
@@ -72,7 +117,7 @@ export default function UpiPaymentQr({
       color: { dark: '#292820', light: '#FFFFFF' },
     });
     setQrDataUrl(url);
-  }, [upiUri]);
+  }, [upiUri, exactAmount, entryId, customerName]);
 
   useEffect(() => {
     void generateQr();
@@ -86,12 +131,15 @@ export default function UpiPaymentQr({
     return () => window.clearInterval(timer);
   }, [expired, paidConfirmed]);
 
-  // Poll backend every 3s while QR is active so external/webhook confirmations auto-mark Paid
+  // Poll Cashfree or backend every 3s while QR is active to auto-detect & mark Paid
   useEffect(() => {
-    if (!entryId || expired || paidConfirmed) return;
+    if ((!entryId && !cashfreeOrderId) || expired || paidConfirmed) return;
     const poller = window.setInterval(async () => {
       try {
-        const res = await apiFetch<{ paid: boolean }>(`/api/khata/${encodeURIComponent(entryId)}/status`);
+        const endpoint = cashfreeOrderId
+          ? `/api/payments/cashfree/status/${encodeURIComponent(cashfreeOrderId)}?entryId=${encodeURIComponent(entryId || '')}`
+          : `/api/khata/${encodeURIComponent(entryId!)}/status`;
+        const res = await apiFetch<{ paid: boolean }>(endpoint);
         if (res.paid) {
           setPaidConfirmed(true);
           window.dispatchEvent(new CustomEvent('vaani:data-updated'));
@@ -102,7 +150,7 @@ export default function UpiPaymentQr({
       }
     }, 3000);
     return () => window.clearInterval(poller);
-  }, [entryId, expired, paidConfirmed, onPaymentDetected]);
+  }, [entryId, cashfreeOrderId, expired, paidConfirmed, onPaymentDetected]);
 
   async function handleConfirmPayment() {
     setMarkingPaid(true);
@@ -170,7 +218,7 @@ export default function UpiPaymentQr({
             </button>
           )}
         </div>
-      ) : !vpa ? (
+      ) : !vpa && gatewayMode !== 'cashfree' ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           Shopkeeper UPI ID ya Bank Account set nahi hai.{' '}
           <Link to="/settings" className="font-bold underline">
@@ -221,8 +269,8 @@ export default function UpiPaymentQr({
           </div>
 
           <div className="mt-2.5 text-xs font-semibold text-[#292820]">
-            Pay exactly <span className="text-sm font-extrabold text-[#294B38]">₹{exactAmount}</span> to{' '}
-            <span className="font-bold">{vpa}</span>
+            Pay exactly <span className="text-sm font-extrabold text-[#294B38]">₹{exactAmount}</span>{' '}
+            {gatewayMode === 'cashfree' ? 'via Cashfree UPI' : `to ${vpa}`}
           </div>
 
           {!expired && (entryId || onMarkPaid) && (

@@ -23,6 +23,11 @@ import {
 } from './supabase.ts';
 import { sendWelcomeEmail } from './mailer.ts';
 import { extractLocalTenDigits, sendSmsOtp, verifyOtpChallenge } from './otp.ts';
+import {
+  createCashfreeUpiOrder,
+  fetchCashfreeOrderStatus,
+  getCashfreeConfig,
+} from './cashfree.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getOllamaStatus, parseVoiceCommand } from './ollamaAgent.ts';
@@ -1067,6 +1072,86 @@ export function createApp() {
     }
     saveDb();
     res.json({ ok: true, paid: true, entry });
+  });
+
+  // Cashfree: Create UPI QR Order
+  app.post('/api/payments/cashfree/create', requireAuth, async (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { entryId, amount, customerName } = (req.body || {}) as {
+      entryId?: string;
+      amount?: number;
+      customerName?: string;
+    };
+    if (!entryId || !amount || amount <= 0) {
+      res.status(400).json({ ok: false, error: 'entryId and positive amount are required.' });
+      return;
+    }
+    if (!getCashfreeConfig()) {
+      res.json({ ok: false, configured: false });
+      return;
+    }
+    const result = await createCashfreeUpiOrder({
+      entryId,
+      amount,
+      customerName,
+      customerPhone: user.phone,
+    });
+    res.json({ configured: true, ...result });
+  });
+
+  // Cashfree: Poll Order Status & Auto-Mark Entry Paid
+  app.get('/api/payments/cashfree/status/:orderId', requireAuth, async (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const orderId = String(req.params.orderId);
+    const entryId = typeof req.query.entryId === 'string' ? req.query.entryId : '';
+    const cf = await fetchCashfreeOrderStatus(orderId);
+
+    if (cf.paid && entryId) {
+      const db = loadDb();
+      const ownerId = getEffectiveBusinessOwnerId(db, user);
+      const entry = db.khata.find((k) => k.id === entryId && k.userId === ownerId);
+      if (entry) {
+        entry.paidAmount = entry.totalAmount;
+        if (!/\(Paid via /i.test(entry.description)) {
+          entry.description = `${entry.description} (Paid via Cashfree UPI · ${orderId})`;
+        }
+        saveDb();
+      }
+    }
+
+    res.json(cf);
+  });
+
+  // Cashfree: Payment Success Webhook
+  app.post('/api/payments/cashfree/webhook', (req, res) => {
+    const body = (req.body || {}) as {
+      type?: string;
+      data?: {
+        order?: {
+          order_id?: string;
+          order_tags?: { entryId?: string };
+        };
+        payment?: { payment_status?: string };
+      };
+    };
+    const status = body.data?.payment?.payment_status;
+    const orderId = body.data?.order?.order_id || '';
+    const entryId =
+      body.data?.order?.order_tags?.entryId ||
+      (orderId.startsWith('VF_') ? orderId.split('_')[1] : '');
+
+    if ((status === 'SUCCESS' || body.type === 'PAYMENT_SUCCESS_WEBHOOK') && entryId) {
+      const db = loadDb();
+      const entry = db.khata.find((k) => k.id === entryId);
+      if (entry) {
+        entry.paidAmount = entry.totalAmount;
+        if (!/\(Paid via /i.test(entry.description)) {
+          entry.description = `${entry.description} (Paid via Cashfree UPI · ${orderId})`;
+        }
+        saveDb();
+      }
+    }
+    res.json({ received: true });
   });
 
   // Site Materials
