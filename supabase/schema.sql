@@ -14,6 +14,9 @@ create table if not exists vf_users (
   sub_category text not null default 'Kirana / Grocery',
   modules jsonb not null default '[]'::jsonb,
   language text not null default 'Hinglish',
+  upi_id text,
+  bank_account text,
+  ifsc_code text,
   onboarded boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -102,6 +105,9 @@ create table if not exists vf_sops (
 create index if not exists idx_vf_sops_user on vf_sops (user_id);
 
 alter table if exists vf_users add column if not exists owner_id text;
+alter table if exists vf_users add column if not exists upi_id text;
+alter table if exists vf_users add column if not exists bank_account text;
+alter table if exists vf_users add column if not exists ifsc_code text;
 
 grant usage on schema public to service_role;
 grant all on table vf_users, vf_ip_sessions, vf_inventory, vf_khata, vf_site_materials, vf_invoices, vf_sops to service_role;

@@ -46,6 +46,9 @@ function mapUserToRow(u) {
     sub_category: u.subCategory,
     modules: u.modules,
     language: u.language,
+    upi_id: u.upiId ?? null,
+    bank_account: u.bankAccount ?? null,
+    ifsc_code: u.ifscCode ?? null,
     onboarded: u.onboarded,
     created_at: u.createdAt
   };
@@ -64,6 +67,9 @@ function mapRowToUser(row) {
     subCategory: String(row.sub_category),
     modules: row.modules || [],
     language: row.language,
+    upiId: row.upi_id ? String(row.upi_id) : void 0,
+    bankAccount: row.bank_account ? String(row.bank_account) : void 0,
+    ifscCode: row.ifsc_code ? String(row.ifsc_code) : void 0,
     onboarded: Boolean(row.onboarded),
     createdAt: String(row.created_at)
   };
@@ -1613,7 +1619,7 @@ function createApp() {
     res.json(ollama);
   });
   app2.post("/api/auth/register", (req, res) => {
-    const { name, phone, email, password, businessName, staffType } = req.body;
+    const { name, phone, email, password, businessName, staffType, upiId, bankAccount, ifscCode } = req.body;
     if (!phone && !email || !password || password.length < 4) {
       res.status(400).json({ error: "Provide phone or email, and a password (min 4 chars)." });
       return;
@@ -1641,6 +1647,9 @@ function createApp() {
       subCategory: matchedOwner?.subCategory || "Kirana / Grocery",
       modules: matchedOwner?.modules || TRADE_PRESETS.shopkeeper.defaultModules,
       language: matchedOwner?.language || "Hinglish",
+      upiId: matchedOwner?.upiId || upiId?.trim() || void 0,
+      bankAccount: matchedOwner?.bankAccount || bankAccount?.trim() || void 0,
+      ifscCode: matchedOwner?.ifscCode || ifscCode?.trim().toUpperCase() || void 0,
       onboarded: Boolean(matchedOwner),
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
     };
@@ -1863,17 +1872,30 @@ function createApp() {
   });
   app2.get("/api/auth/me", requireAuth, (req, res) => {
     const user = req.user;
+    if (user.staffType === "staff") {
+      const db = loadDb();
+      const ownerId = getEffectiveBusinessOwnerId(db, user);
+      const owner = db.users.find((u) => u.id === ownerId);
+      if (owner) {
+        user.upiId = owner.upiId;
+        user.bankAccount = owner.bankAccount;
+        user.ifscCode = owner.ifscCode;
+      }
+    }
     res.json({ user: sanitizeUser(user) });
   });
   app2.post("/api/onboarding", requireAuth, (req, res) => {
     const user = req.user;
-    const { role, staffType, subCategory, modules, language, businessName } = req.body;
+    const { role, staffType, subCategory, modules, language, businessName, upiId, bankAccount, ifscCode } = req.body;
     if (role) user.role = role;
     if (staffType) user.staffType = staffType;
     if (subCategory) user.subCategory = subCategory;
     if (modules && modules.length > 0) user.modules = modules;
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
+    if (upiId !== void 0) user.upiId = upiId.trim() || void 0;
+    if (bankAccount !== void 0) user.bankAccount = bankAccount.trim() || void 0;
+    if (ifscCode !== void 0) user.ifscCode = ifscCode.trim().toUpperCase() || void 0;
     const db = loadDb();
     if (user.staffType === "staff") {
       const matchedOwner = findBusinessOwner(db, user.businessName);
@@ -1894,7 +1916,7 @@ function createApp() {
   });
   app2.put("/api/settings", requireAuth, (req, res) => {
     const user = req.user;
-    const { role, staffType, subCategory, modules, language, businessName, name } = req.body;
+    const { role, staffType, subCategory, modules, language, businessName, name, upiId, bankAccount, ifscCode } = req.body;
     if (role) user.role = role;
     if (staffType) user.staffType = staffType;
     if (subCategory) user.subCategory = subCategory;
@@ -1902,6 +1924,9 @@ function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
+    if (upiId !== void 0) user.upiId = upiId.trim() || void 0;
+    if (bankAccount !== void 0) user.bankAccount = bankAccount.trim() || void 0;
+    if (ifscCode !== void 0) user.ifscCode = ifscCode.trim().toUpperCase() || void 0;
     const db = loadDb();
     const token = signSessionToken(user);
     db.sessions[token] = user.id;

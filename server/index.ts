@@ -193,13 +193,16 @@ export function createApp() {
 
   // Auth: Register (phone, email, or both + password)
   app.post('/api/auth/register', (req, res) => {
-    const { name, phone, email, password, businessName, staffType } = req.body as {
+    const { name, phone, email, password, businessName, staffType, upiId, bankAccount, ifscCode } = req.body as {
       name?: string;
       phone?: string;
       email?: string;
       password?: string;
       businessName?: string;
       staffType?: 'owner' | 'staff';
+      upiId?: string;
+      bankAccount?: string;
+      ifscCode?: string;
     };
 
     if ((!phone && !email) || !password || password.length < 4) {
@@ -232,6 +235,9 @@ export function createApp() {
       subCategory: matchedOwner?.subCategory || 'Kirana / Grocery',
       modules: matchedOwner?.modules || TRADE_PRESETS.shopkeeper.defaultModules,
       language: matchedOwner?.language || 'Hinglish',
+      upiId: matchedOwner?.upiId || upiId?.trim() || undefined,
+      bankAccount: matchedOwner?.bankAccount || bankAccount?.trim() || undefined,
+      ifscCode: matchedOwner?.ifscCode || ifscCode?.trim().toUpperCase() || undefined,
       onboarded: Boolean(matchedOwner),
       createdAt: new Date().toISOString(),
     };
@@ -507,19 +513,32 @@ export function createApp() {
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
+    if (user.staffType === 'staff') {
+      const db = loadDb();
+      const ownerId = getEffectiveBusinessOwnerId(db, user);
+      const owner = db.users.find((u) => u.id === ownerId);
+      if (owner) {
+        user.upiId = owner.upiId;
+        user.bankAccount = owner.bankAccount;
+        user.ifscCode = owner.ifscCode;
+      }
+    }
     res.json({ user: sanitizeUser(user) });
   });
 
   // Onboarding & Workspace Customization
   app.post('/api/onboarding', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { role, staffType, subCategory, modules, language, businessName } = req.body as {
+    const { role, staffType, subCategory, modules, language, businessName, upiId, bankAccount, ifscCode } = req.body as {
       role?: UserRole;
       staffType?: 'owner' | 'staff';
       subCategory?: string;
       modules?: ModuleId[];
       language?: SupportedLanguage;
       businessName?: string;
+      upiId?: string;
+      bankAccount?: string;
+      ifscCode?: string;
     };
 
     if (role) user.role = role;
@@ -528,6 +547,9 @@ export function createApp() {
     if (modules && modules.length > 0) user.modules = modules;
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
+    if (upiId !== undefined) user.upiId = upiId.trim() || undefined;
+    if (bankAccount !== undefined) user.bankAccount = bankAccount.trim() || undefined;
+    if (ifscCode !== undefined) user.ifscCode = ifscCode.trim().toUpperCase() || undefined;
     const db = loadDb();
     if (user.staffType === 'staff') {
       const matchedOwner = findBusinessOwner(db, user.businessName);
@@ -550,7 +572,7 @@ export function createApp() {
 
   app.put('/api/settings', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { role, staffType, subCategory, modules, language, businessName, name } = req.body as Partial<StoredUser>;
+    const { role, staffType, subCategory, modules, language, businessName, name, upiId, bankAccount, ifscCode } = req.body as Partial<StoredUser>;
 
     if (role) user.role = role;
     if (staffType) user.staffType = staffType;
@@ -559,6 +581,9 @@ export function createApp() {
     if (language) user.language = language;
     if (businessName) user.businessName = businessName;
     if (name) user.name = name;
+    if (upiId !== undefined) user.upiId = upiId.trim() || undefined;
+    if (bankAccount !== undefined) user.bankAccount = bankAccount.trim() || undefined;
+    if (ifscCode !== undefined) user.ifscCode = ifscCode.trim().toUpperCase() || undefined;
     const db = loadDb();
     const token = signSessionToken(user);
     db.sessions[token] = user.id;

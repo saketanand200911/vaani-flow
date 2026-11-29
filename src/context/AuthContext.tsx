@@ -22,6 +22,7 @@ interface AuthContextValue {
     password: string;
     businessName?: string;
     staffType?: 'owner' | 'staff';
+    upiId?: string;
   }) => Promise<UserProfile>;
   googleLogin: (credential: string) => Promise<UserProfile>;
   demoLogin: (role: UserRole) => Promise<UserProfile>;
@@ -33,6 +34,7 @@ interface AuthContextValue {
     name?: string;
     businessName?: string;
     staffType?: 'owner' | 'staff';
+    upiId?: string;
   }) => Promise<UserProfile>;
   updateUser: (user: UserProfile) => void;
   logout: () => void;
@@ -119,6 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string;
     businessName?: string;
     staffType?: 'owner' | 'staff';
+    upiId?: string;
   }) {
     const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/register', {
       method: 'POST',
@@ -166,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     name?: string;
     businessName?: string;
     staffType?: 'owner' | 'staff';
+    upiId?: string;
   }) {
     const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/otp/verify', {
       method: 'POST',

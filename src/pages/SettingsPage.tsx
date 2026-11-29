@@ -15,6 +15,9 @@ export default function SettingsPage() {
   const navigate = useNavigate();
 
   const [businessName, setBusinessName] = useState(user?.businessName ?? '');
+  const [upiId, setUpiId] = useState(user?.upiId ?? '');
+  const [bankAccount, setBankAccount] = useState(user?.bankAccount ?? '');
+  const [ifscCode, setIfscCode] = useState(user?.ifscCode ?? '');
   const [role, setRole] = useState<UserRole>(user?.role ?? 'shopkeeper');
   const [subCategory, setSubCategory] = useState(user?.subCategory ?? '');
   const [language, setLanguage] = useState<SupportedLanguage>(user?.language ?? 'Hinglish');
@@ -29,7 +32,7 @@ export default function SettingsPage() {
     e.preventDefault();
     const res = await apiFetch<{ token?: string; user: UserProfile }>('/api/settings', {
       method: 'PUT',
-      body: JSON.stringify({ businessName, role, subCategory, language, modules }),
+      body: JSON.stringify({ businessName, role, subCategory, language, modules, upiId, bankAccount, ifscCode }),
     });
     if (res.token) setToken(res.token);
     updateUser(res.user);
@@ -59,6 +62,44 @@ export default function SettingsPage() {
               onChange={(e) => setBusinessName(e.target.value)}
               onVoiceValue={(v) => setBusinessName(v)}
             />
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-[#DCE9DD] bg-[#F5F1EA]/70 p-4">
+            <div className="text-xs font-bold text-[#294B38]">
+              UPI / Bank Details (for Exact-Amount 5-Minute Customer Payment QR)
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#292820]">UPI ID</label>
+              <VoiceInput
+                type="text"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                onVoiceValue={(v) => setUpiId(v.replace(/\s+/g, '').toLowerCase())}
+                placeholder="e.g. dukaan@okaxis or 9876543210@ybl"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#292820]">Bank Account No. (Optional)</label>
+                <input
+                  type="text"
+                  value={bankAccount}
+                  onChange={(e) => setBankAccount(e.target.value)}
+                  placeholder="Account number"
+                  className="min-h-[42px] w-full rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#292820]">IFSC Code (Optional)</label>
+                <input
+                  type="text"
+                  value={ifscCode}
+                  onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. SBIN0001234"
+                  className="min-h-[42px] w-full rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">

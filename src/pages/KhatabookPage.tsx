@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Calendar, FileDown } from 'lucide-react';
+import { BookOpen, Calendar, FileDown, QrCode } from 'lucide-react';
+import UpiPaymentQr from '../components/UpiPaymentQr';
 import type { KhataEntry } from '../../shared/types';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +18,7 @@ export default function KhatabookPage() {
   const [paymentAmounts, setPaymentAmounts] = useState<Record<string, string>>({});
   const [savingPaymentId, setSavingPaymentId] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState('');
+  const [qrEntry, setQrEntry] = useState<KhataEntry | null>(null);
 
   const loadKhata = useCallback(async () => {
     const url = dateFilter ? `/api/khata?date=${encodeURIComponent(dateFilter)}` : '/api/khata';
@@ -266,13 +268,24 @@ export default function KhatabookPage() {
                       </td>
                       <td className="py-3 pr-3 text-right font-semibold text-[#294B38]">+₹{k.profitAmount}</td>
                       <td className="py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => downloadKhataBillPdf(k, user.businessName)}
-                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#F7F8F5] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#DCE9DD]"
-                        >
-                          <FileDown className="h-3.5 w-3.5" /> PDF
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {(k.type !== 'udhaar' || remainingAmount > 0) && (
+                            <button
+                              type="button"
+                              onClick={() => setQrEntry(k)}
+                              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#294B38] bg-[#DCE9DD] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#c8decb]"
+                            >
+                              <QrCode className="h-3.5 w-3.5" /> QR
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => downloadKhataBillPdf(k, user.businessName)}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#F7F8F5] px-2.5 py-1 font-bold text-[#294B38] hover:bg-[#DCE9DD]"
+                          >
+                            <FileDown className="h-3.5 w-3.5" /> PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -282,6 +295,37 @@ export default function KhatabookPage() {
           </div>
         </div>
       </div>
+
+      {qrEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-sm">
+            <UpiPaymentQr
+              user={user}
+              amount={
+                qrEntry.type === 'udhaar'
+                  ? Math.max(0, Math.round((qrEntry.totalAmount - (qrEntry.paidAmount ?? 0)) * 100) / 100)
+                  : qrEntry.totalAmount
+              }
+              customerName={qrEntry.customerName}
+              onClose={() => setQrEntry(null)}
+              onMarkPaid={
+                qrEntry.type === 'udhaar'
+                  ? async () => {
+                      const rem = Math.max(
+                        0,
+                        Math.round((qrEntry.totalAmount - (qrEntry.paidAmount ?? 0)) * 100) / 100,
+                      );
+                      if (rem > 0) {
+                        await recordPayment(qrEntry, rem);
+                      }
+                      setQrEntry(null);
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

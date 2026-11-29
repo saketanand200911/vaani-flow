@@ -39,6 +39,7 @@ export default function AuthPage() {
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [staffType, setStaffType] = useState<'owner' | 'staff'>('owner');
+  const [upiId, setUpiId] = useState('');
   const [phone, setPhone] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpToken, setOtpToken] = useState<string | null>(null);
@@ -174,6 +175,7 @@ export default function AuthPage() {
           password,
           businessName,
           staffType,
+          upiId: upiId.trim() || undefined,
         });
         navigate(user.onboarded ? '/dashboard' : '/onboarding');
       }
@@ -374,6 +376,20 @@ export default function AuthPage() {
                     placeholder={staffType === 'staff' ? 'e.g., Saket Anand Business' : 'e.g., Sharma Kirana Store'}
                   />
                 </div>
+                {staffType === 'owner' && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#292820]">
+                      UPI ID for Customer Payment QR (Optional)
+                    </label>
+                    <VoiceInput
+                      type="text"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      onVoiceValue={(v) => setUpiId(v.replace(/\s+/g, '').toLowerCase())}
+                      placeholder="e.g., dukaan@okaxis or 9876543210@ybl"
+                    />
+                  </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-[#292820]">Phone Number</label>

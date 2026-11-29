@@ -50,6 +50,9 @@ function mapUserToRow(u: StoredUser) {
     sub_category: u.subCategory,
     modules: u.modules,
     language: u.language,
+    upi_id: u.upiId ?? null,
+    bank_account: u.bankAccount ?? null,
+    ifsc_code: u.ifscCode ?? null,
     onboarded: u.onboarded,
     created_at: u.createdAt,
   };
@@ -69,6 +72,9 @@ function mapRowToUser(row: Record<string, unknown>): StoredUser {
     subCategory: String(row.sub_category),
     modules: (row.modules as StoredUser['modules']) || [],
     language: row.language as StoredUser['language'],
+    upiId: row.upi_id ? String(row.upi_id) : undefined,
+    bankAccount: row.bank_account ? String(row.bank_account) : undefined,
+    ifscCode: row.ifsc_code ? String(row.ifsc_code) : undefined,
     onboarded: Boolean(row.onboarded),
     createdAt: String(row.created_at),
   };

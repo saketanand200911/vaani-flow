@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mic, MicOff, X, Send, CheckCircle2, FileDown, Sparkles, ArrowRight, Zap } from 'lucide-react';
+import { Mic, MicOff, X, Send, CheckCircle2, FileDown, QrCode, Sparkles, ArrowRight, Zap } from 'lucide-react';
+import UpiPaymentQr from './UpiPaymentQr';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../api/client';
 import { useSpeechInput } from '../voice/useSpeechInput';
@@ -63,6 +64,7 @@ export default function FloatingVoiceOrb({
   const [savedBill, setSavedBill] = useState<KhataEntry | null>(null);
   const [savedInvoice, setSavedInvoice] = useState<FieldInvoice | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [showBillQr, setShowBillQr] = useState(false);
   const [invDraft, setInvDraft] = useState<{ name: string; qty: string; unit: string; sellPrice: string } | null>(null);
 
   const { listening, speaking, error: micError, startListening, stopListening, speakText } =
@@ -428,13 +430,32 @@ export default function FloatingVoiceOrb({
           )}
 
           {savedBill && user && (
-            <button
-              type="button"
-              onClick={() => downloadKhataBillPdf(savedBill, user.businessName)}
-              className="mt-2 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2.5 text-xs font-bold text-white hover:bg-[#203D2D]"
-            >
-              <FileDown className="h-4 w-4" /> {t.downloadBillPdf} (₹{savedBill.totalAmount})
-            </button>
+            <div className="mt-2 space-y-2">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadKhataBillPdf(savedBill, user.businessName)}
+                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2 text-xs font-bold text-white hover:bg-[#203D2D]"
+                >
+                  <FileDown className="h-4 w-4" /> {t.downloadBillPdf} (₹{savedBill.totalAmount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBillQr((prev) => !prev)}
+                  className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-[#294B38] bg-[#DCE9DD] px-3 py-2 text-xs font-bold text-[#294B38] hover:bg-[#c8decb]"
+                >
+                  <QrCode className="h-4 w-4" /> UPI QR
+                </button>
+              </div>
+              {showBillQr && (
+                <UpiPaymentQr
+                  user={user}
+                  amount={savedBill.totalAmount}
+                  customerName={savedBill.customerName}
+                  onClose={() => setShowBillQr(false)}
+                />
+              )}
+            </div>
           )}
 
           {savedInvoice && user && (

@@ -126,6 +126,9 @@ export default function OnboardingPage() {
   );
   const [language, setLanguage] = useState<SupportedLanguage>(user?.language ?? 'Hinglish');
   const [businessName, setBusinessName] = useState(user?.businessName ?? '');
+  const [upiId, setUpiId] = useState(user?.upiId ?? '');
+  const [bankAccount, setBankAccount] = useState(user?.bankAccount ?? '');
+  const [ifscCode, setIfscCode] = useState(user?.ifscCode ?? '');
   const [voiceInput, setVoiceInput] = useState('');
   const [aiFeedback, setAiFeedback] = useState<string | null>(null);
   const [finishError, setFinishError] = useState<string | null>(null);
@@ -193,6 +196,9 @@ export default function OnboardingPage() {
           modules,
           language,
           businessName: businessName || undefined,
+          upiId: upiId || undefined,
+          bankAccount: bankAccount || undefined,
+          ifscCode: ifscCode || undefined,
         }),
       });
       if (res.token) setToken(res.token);
@@ -558,6 +564,43 @@ export default function OnboardingPage() {
                           <option value="staff">Staff / Field Worker</option>
                         </select>
                       </div>
+
+                      {staffType === 'owner' && (
+                        <div className="space-y-3 rounded-xl border border-[#DCE9DD] bg-[#F5F1EA]/70 p-3.5">
+                          <div className="text-xs font-bold text-[#294B38]">
+                            UPI / Bank Details for 5-Min Customer Payment QR (Optional)
+                          </div>
+                          <div>
+                            <label htmlFor="onb-upi-input" className="mb-1 block text-xs font-semibold text-[#292820]">
+                              UPI ID (Recommended)
+                            </label>
+                            <VoiceInput
+                              id="onb-upi-input"
+                              type="text"
+                              value={upiId}
+                              onChange={(e) => setUpiId(e.target.value)}
+                              onVoiceValue={(v) => setUpiId(v.replace(/\s+/g, '').toLowerCase())}
+                              placeholder="e.g. dukaan@okaxis or 9876543210@ybl"
+                            />
+                          </div>
+                          <div className="grid gap-2.5 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              value={bankAccount}
+                              onChange={(e) => setBankAccount(e.target.value)}
+                              placeholder="Bank Account No. (optional)"
+                              className="rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-xs text-[#292820] focus:border-[#294B38] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={ifscCode}
+                              onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                              placeholder="IFSC Code (e.g. SBIN0001234)"
+                              className="rounded-xl border border-[#B7A394] bg-white px-3 py-2 text-xs text-[#292820] focus:border-[#294B38] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       <div>
                         <label

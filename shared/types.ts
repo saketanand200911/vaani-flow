@@ -34,6 +34,9 @@ export interface UserProfile {
   subCategory: string;
   modules: ModuleId[];
   language: SupportedLanguage;
+  upiId?: string;
+  bankAccount?: string;
+  ifscCode?: string;
   onboarded: boolean;
   createdAt: string;
 }

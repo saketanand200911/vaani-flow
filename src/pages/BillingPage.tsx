@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Calculator, FileDown, Receipt, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { Calculator, FileDown, QrCode, Receipt, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import UpiPaymentQr from '../components/UpiPaymentQr';
 import type { BillLineItem, KhataEntry } from '../../shared/types';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -58,6 +59,7 @@ export default function BillingPage() {
   const [calcExpr, setCalcExpr] = useState('');
   const [calcResult, setCalcResult] = useState<number | null>(null);
   const [bills, setBills] = useState<KhataEntry[]>([]);
+  const [qrBill, setQrBill] = useState<KhataEntry | null>(null);
 
   const loadBills = useCallback(async () => {
     const res = await apiFetch<{ entries: KhataEntry[] }>('/api/khata');
@@ -463,8 +465,15 @@ export default function BillingPage() {
                       : b.description}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span className="text-lg font-extrabold text-[#294B38]">₹{b.totalAmount}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQrBill(b)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#294B38] bg-[#DCE9DD] px-3 py-2 text-xs font-bold text-[#294B38] hover:bg-[#c8decb]"
+                  >
+                    <QrCode className="h-3.5 w-3.5" /> UPI QR
+                  </button>
                   <button
                     type="button"
                     onClick={() => downloadKhataBillPdf(b, user.businessName)}
@@ -478,6 +487,19 @@ export default function BillingPage() {
           </div>
         </div>
       </div>
+
+      {qrBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-sm">
+            <UpiPaymentQr
+              user={user}
+              amount={qrBill.totalAmount}
+              customerName={qrBill.customerName}
+              onClose={() => setQrBill(null)}
+            />
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
