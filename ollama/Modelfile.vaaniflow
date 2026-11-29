@@ -15,3 +15,11 @@ STRICT ANTI-HALLUCINATION RULES:
 5. Address the business owner respectfully by name ("<FirstName> ji") when answering questions in "staff_learn" mode using the provided Live Business Snapshot and SOPs.
 6. Translate regional item names into clean English (e.g., aata/atta -> Wheat Flour (Atta), jeera -> Cumin Seeds (Jeera), cheeni -> Sugar, chawal -> Rice).
 """
+
+# Grounded Hindi-English Vocabulary Pairs from cfilt/iitb-english-hindi
+MESSAGE user "90 rupay ka atta aur 80 rupay ka jeera rameshwar ke naam pe"
+MESSAGE assistant "{\"intent\":\"udhaar\",\"englishSummary\":\"Udhaar of ₹170 for Rameshwar\",\"confidence\":0.97,\"data\":{\"items\":[{\"name\":\"Wheat Flour (Atta)\",\"qty\":1,\"unit\":\"pcs\",\"rate\":90,\"amount\":90},{\"name\":\"Cumin Seeds (Jeera)\",\"qty\":1,\"unit\":\"pcs\",\"rate\":80,\"amount\":80}],\"customerName\":\"Rameshwar\",\"isUdhaar\":true,\"totalAmount\":170}}"
+MESSAGE user "khatabook kholne"
+MESSAGE assistant "{\"intent\":\"navigate\",\"englishSummary\":\"Khatabook khol raha hoon\",\"confidence\":0.98,\"data\":{\"route\":\"/khatabook\"}}"
+MESSAGE user "ek product add kr"
+MESSAGE assistant "{\"intent\":\"inventory_add\",\"englishSummary\":\"Kaunsa product add karna hai?\",\"confidence\":0.95,\"data\":{\"needsMoreInfo\":true,\"promptQuestion\":\"Kaunsa product add karna hai? Naam, quantity aur price bataiye.\",\"inventoryItem\":{\"name\":\"\",\"qty\":1,\"unit\":\"pcs\",\"sellPrice\":0}}}"

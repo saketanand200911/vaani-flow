@@ -1,0 +1,102 @@
+[
+  {
+    "hi": "% s गायब नाम या सूचक",
+    "en": "% s missing name or label"
+  },
+  {
+    "hi": "% (rolename) s सूची% (num) d पंक्ति और स्तंभ से मेल नहीं खातेparent indexrow and column index",
+    "en": "% (rolename) s index% (num) d does not match row and column"
+  },
+  {
+    "hi": "% (rolename) s अभिभावक सूची% (num1) d पंक्ति और स्तंभ सूची% (num2) d से मेल नहीं खाते",
+    "en": "% (rolename) s parent index% (num1) d does not match row and column index% (num2) d"
+  },
+  {
+    "hi": "% s का कोई नाम या विवरण नहीं",
+    "en": "% s has no name or description"
+  },
+  {
+    "hi": "पसंद जोड़ें... (_ A)",
+    "en": "_ Add Bookmark..."
+  },
+  {
+    "hi": "पुस्तक-चिह्न जोड़ें...",
+    "en": "Add Bookmark..."
+  },
+  {
+    "hi": "प्रसंग फाइल नाम",
+    "en": "Theme file name"
+  },
+  {
+    "hi": "पत्तों हेतु ग्राफ़िक्स सहित फ़ाइल का नाम.",
+    "en": "The name of the file with the graphics for the cards."
+  },
+  {
+    "hi": "प्रसंग फ़ाइल का नाम जिसमें खेला जाने वाला सॉलिटेयर खेल है.",
+    "en": "The name of the scheme file containing the solitaire game to play."
+  },
+  {
+    "hi": "बेकार को भण्डार में वापस ले जाएँ",
+    "en": "Move waste back to stock"
+  },
+  {
+    "hi": "ताश के पत्तों को ढेर में वापस करें",
+    "en": "Return cards to stock"
+  },
+  {
+    "hi": "स्टाक में से पत्ता निकालें",
+    "en": "Deal a card from stock"
+  },
+  {
+    "hi": "पंक्ति ~ a में श्रृंखला में जोड़ें.",
+    "en": "Add to the sequence in row ~ a."
+  },
+  {
+    "hi": "बचा मालः ~ a",
+    "en": "Stock left: ~ a"
+  },
+  {
+    "hi": "बेकार को भण्डार में ले जाएँ",
+    "en": "Move waste to stock"
+  },
+  {
+    "hi": "बचा भंडारः ~ a",
+    "en": "Stock remaining: ~ a"
+  },
+  {
+    "hi": "एक खाली तस्वीर",
+    "en": "an open tableau"
+  },
+  {
+    "hi": "स्टॉक में से ~ a को तस्वीर में खाली स्लॉट पर ले जाएँ",
+    "en": "Move ~ a from the stock to an empty edge or tableau slot"
+  },
+  {
+    "hi": "बदलें कि कौन से अनुप्रयोगों को मुख्य मेन्यू में दिखाया गया है",
+    "en": "Add or remove applications from the main menu"
+  },
+  {
+    "hi": "कोई फिल्टर का नाम निर्धारित नहीं है",
+    "en": "No file or Project opened."
+  },
+  {
+    "hi": "फ़ाइलों को जोडे",
+    "en": "CVS: Add file / directory"
+  },
+  {
+    "hi": "जोड़ने के लिए रंग निश्चित करें",
+    "en": "Choose file or directory to add:"
+  },
+  {
+    "hi": "ब्रेकपाइंट समायोजित करें",
+    "en": "Add Breakpoint..."
+  },
+  {
+    "hi": "ब्रेकपाइंट को समायोजित करें",
+    "en": "Add a breakpoint"
+  },
+  {
+    "hi": "फाइल को खोलने में असमर्थ",
+    "en": "Unable to open the file:% s"
+  }
+]
