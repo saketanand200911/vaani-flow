@@ -56,7 +56,7 @@ export default function FloatingVoiceOrb({
   const navigate = useNavigate();
 
   const [open, setOpen] = useState(false);
-  const [autoExecute, setAutoExecute] = useState(true);
+  const [autoExecute, setAutoExecute] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<VoiceParseResult | null>(null);

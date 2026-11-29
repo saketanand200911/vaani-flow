@@ -92,46 +92,50 @@ export default function KhatabookPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: 'all', label: 'All Entries' },
-              { id: 'cash', label: 'Cash Only' },
-              { id: 'upi', label: 'UPI Only' },
-              { id: 'udhaar', label: 'Udhaar' },
-              { id: 'pending', label: 'Pending Payment' },
-            ] as const
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setMethodFilter(f.id)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                methodFilter === f.id
-                  ? 'border-[#294B38] bg-[#294B38] text-white'
-                  : 'border-[#DFD4C7] bg-white text-[#292820] hover:bg-[#F5F1EA]'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        {user.staffType !== 'staff' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', label: 'All Entries' },
+                { id: 'cash', label: 'Cash Only' },
+                { id: 'upi', label: 'UPI Only' },
+                { id: 'udhaar', label: 'Udhaar' },
+                { id: 'pending', label: 'Pending Payment' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setMethodFilter(f.id)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  methodFilter === f.id
+                    ? 'border-[#294B38] bg-[#294B38] text-white'
+                    : 'border-[#DFD4C7] bg-white text-[#292820] hover:bg-[#F5F1EA]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <div className={`grid gap-4 ${user.staffType === 'staff' ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-5'}`}>
+        <div className={`grid gap-4 ${user.staffType === 'staff' ? 'sm:grid-cols-1 max-w-xs' : 'sm:grid-cols-2 lg:grid-cols-5'}`}>
           {user.staffType !== 'staff' && (
-            <div className="vf-card p-4 sm:p-5">
-              <div className="text-xs font-semibold text-[#77736B]">{t.totalSales}</div>
-              <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.totalSales}</div>
-            </div>
+            <>
+              <div className="vf-card p-4 sm:p-5">
+                <div className="text-xs font-semibold text-[#77736B]">{t.totalSales}</div>
+                <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.totalSales}</div>
+              </div>
+              <div className="vf-card p-4 sm:p-5">
+                <div className="text-xs font-semibold text-[#77736B]">Cash Sales</div>
+                <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.cashTotal ?? 0}</div>
+              </div>
+              <div className="vf-card p-4 sm:p-5">
+                <div className="text-xs font-semibold text-[#77736B]">UPI Sales</div>
+                <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.upiTotal ?? 0}</div>
+              </div>
+            </>
           )}
-          <div className="vf-card p-4 sm:p-5">
-            <div className="text-xs font-semibold text-[#77736B]">Cash Sales</div>
-            <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.cashTotal ?? 0}</div>
-          </div>
-          <div className="vf-card p-4 sm:p-5">
-            <div className="text-xs font-semibold text-[#77736B]">UPI Sales</div>
-            <div className="vf-metric-value mt-1.5 font-extrabold text-[#294B38]">₹{summary.upiTotal ?? 0}</div>
-          </div>
           <div className="vf-card p-4 sm:p-5">
             <div className="text-xs font-semibold text-[#77736B]">{t.pendingUdhaar}</div>
             <div className="vf-metric-value mt-1.5 font-extrabold text-amber-800">₹{summary.totalUdhaar}</div>

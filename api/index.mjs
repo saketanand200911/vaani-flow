@@ -49,6 +49,10 @@ function mapUserToRow(u) {
     upi_id: u.upiId ?? null,
     bank_account: u.bankAccount ?? null,
     ifsc_code: u.ifscCode ?? null,
+    latitude: u.latitude ?? null,
+    longitude: u.longitude ?? null,
+    address: u.address ?? null,
+    location_shared: Boolean(u.locationShared),
     onboarded: u.onboarded,
     created_at: u.createdAt
   };
@@ -70,6 +74,10 @@ function mapRowToUser(row) {
     upiId: row.upi_id ? String(row.upi_id) : void 0,
     bankAccount: row.bank_account ? String(row.bank_account) : void 0,
     ifscCode: row.ifsc_code ? String(row.ifsc_code) : void 0,
+    latitude: row.latitude !== null && row.latitude !== void 0 ? Number(row.latitude) : void 0,
+    longitude: row.longitude !== null && row.longitude !== void 0 ? Number(row.longitude) : void 0,
+    address: row.address ? String(row.address) : void 0,
+    locationShared: Boolean(row.location_shared),
     onboarded: Boolean(row.onboarded),
     createdAt: String(row.created_at)
   };
@@ -396,6 +404,44 @@ function createSeedState() {
         language: "Hinglish",
         onboarded: true,
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "demo-wholesaler-1",
+        name: "Rajesh Gupta",
+        phone: "9811223344",
+        email: "gupta.fmcg@vaaniflow.in",
+        passwordHash: hashPassword("demo123"),
+        businessName: "Gupta FMCG & Kirana Wholesale Mart",
+        role: "wholesaler",
+        staffType: "owner",
+        subCategory: "Kirana / Grocery",
+        modules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
+        language: "Hinglish",
+        latitude: 28.6139,
+        longitude: 77.209,
+        address: "Shop 14, Khari Baoli Grain Market, Delhi",
+        locationShared: true,
+        onboarded: true,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "demo-wholesaler-2",
+        name: "Suresh Agarwal",
+        phone: "9871002233",
+        email: "agarwal.mart@vaaniflow.in",
+        passwordHash: hashPassword("demo123"),
+        businessName: "Agarwal Super Wholesale Agency",
+        role: "wholesaler",
+        staffType: "owner",
+        subCategory: "FMCG Distributor",
+        modules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
+        language: "Hinglish",
+        latitude: 28.6304,
+        longitude: 77.2177,
+        address: "Block C-8, Sadar Bazar Wholesale Hub, New Delhi",
+        locationShared: true,
+        onboarded: true,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
       }
     ],
     sessions: {},
@@ -547,7 +593,9 @@ function createSeedState() {
         content: "1. Turn off main MCB before opening outdoor unit. 2. Check copper flare joints for leaks with soap water. 3. Verify pressure gauge before closing valve.",
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
       }
-    ]
+    ],
+    wholesalerOrders: [],
+    wholesalerRequests: []
   };
 }
 var memoryState = null;
@@ -560,6 +608,8 @@ function loadDb() {
       const raw = fs.readFileSync(DB_FILE, "utf-8");
       const parsed = JSON.parse(raw);
       if (!parsed.ipSessions) parsed.ipSessions = {};
+      if (!parsed.wholesalerOrders) parsed.wholesalerOrders = [];
+      if (!parsed.wholesalerRequests) parsed.wholesalerRequests = [];
       memoryState = parsed;
       return memoryState;
     } catch {
@@ -1086,6 +1136,9 @@ function parseControlCommand(transcript, context) {
   if (hasNavVerb && !hasBillingAmounts) {
     let route = "";
     if (/khatabook|khata\s*book|khata|udhaar|udhar|ledger|credit\s*book/i.test(lower)) route = "/khatabook";
+    else if (/wholesaler\s*(?:order|list|delivery)|delivery\s*list|order\s*list/i.test(lower)) route = "/wholesaler-orders";
+    else if (/(?:shopkeeper|incoming)\s*requests?|requests?\s*(?:page|portal|list)/i.test(lower)) route = "/wholesaler-requests";
+    else if (/wholesalers?|aas\s*paas|nearby\s*wholesaler|distributors?/i.test(lower)) route = "/wholesalers";
     else if (/billing|bill\s*page|calculator|calc|hisab/i.test(lower)) route = "/billing";
     else if (/inventory|stock|samaan|maal|godown|products?/i.test(lower)) route = "/inventory";
     else if (/sites?|field/i.test(lower)) route = "/sites";
@@ -1142,6 +1195,9 @@ async function parseVoiceCommand(transcript, context) {
     return deterministic;
   }
   if (deterministic.intent === "inventory_add" && deterministic.data.needsMoreInfo) {
+    return deterministic;
+  }
+  if (deterministic.intent === "wholesaler_order" && deterministic.data.items && deterministic.data.items.length > 0) {
     return deterministic;
   }
   const status = await getOllamaStatus();
@@ -1460,6 +1516,42 @@ function fallbackParse(transcript, context) {
   }
   const mathResult = parseMathCommand(transcript, context);
   if (mathResult) return mathResult;
+  const isWholesalerOrder = /\b(wholesaler|distributor|supplier|godown\s*order|delivery\s*list|order\s*list)\b/i.test(lower) && /\b(list|order|deliver|delivery|bhejna|bhejo|mangwana|chahiye|deni|dena|items?)\b/i.test(lower) || /\b(wholesaler\s+ko\s+(?:list|bhejna|bhejo|dena|deni)|delivery\s+list)\b/i.test(lower);
+  if (isWholesalerOrder) {
+    const cleanedOrder = transcript.replace(/^(?:wholesaler\s*(?:ko|order|delivery)?\s*(?:list|ke\s*liye)?[:\-\s]*)/i, "").replace(/\b(?:wholesaler|distributor|supplier)\s*(?:ko|ke\s*liye)?\s*(?:bhejna\s*hai|bhejo|deni\s*hai|dena\s*hai|deliver\s*karna\s*hai|order\s*list)?/gi, "").replace(/\s+(?=\d+(?:\.\d+)?\s*(?:kilo|kg|gram|gm|g|packet|packets|bora|carton|box|pcs|litre|l)\b)/gi, ", ").trim();
+    const orderClauses = cleanedOrder.split(/\s*(?:,|\band\b|\baur\b|&)\s*/i).map((c) => c.trim()).filter(Boolean);
+    const orderItems = [];
+    for (const clause of orderClauses) {
+      const m = clause.match(/(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|carton|box|pcs|litre|l)?\s+([a-zA-Z0-9\s\-&]+)$/i);
+      if (m) {
+        const qty = Number(m[1]) || 1;
+        const rawUnit = (m[2] || "pcs").toLowerCase();
+        const unit = rawUnit === "kilo" ? "kg" : rawUnit === "packets" ? "packet" : rawUnit;
+        const rawName = m[3].trim();
+        const matchedCat = findBestCatalogMatch(rawName);
+        const name = matchedCat ? matchedCat.name : translateItemName(rawName);
+        orderItems.push({ name, qty, unit, rate: matchedCat?.priceInr ?? 0, amount: 0 });
+      }
+    }
+    if (orderItems.length > 0) {
+      return {
+        intent: "wholesaler_order",
+        engine: "fallback",
+        transcript,
+        englishSummary: localizeMsg(
+          context.language,
+          `Wholesaler delivery list ready (${orderItems.length} items) \u2014 confirm & PDF download karein.`,
+          `\u0939\u094B\u0932\u0938\u0947\u0932\u0930 \u0921\u093F\u0932\u0940\u0935\u0930\u0940 \u0932\u093F\u0938\u094D\u091F \u0924\u0948\u092F\u093E\u0930 \u0939\u0948 (${orderItems.length} \u0906\u0907\u091F\u092E) \u2014 \u0915\u0928\u094D\u092B\u0930\u094D\u092E \u0915\u0930\u0947\u0902 \u0914\u0930 PDF \u0921\u093E\u0909\u0928\u0932\u094B\u0921 \u0915\u0930\u0947\u0902\u0964`,
+          `Wholesaler delivery list ready (${orderItems.length} items) \u2014 confirm to save & download PDF.`
+        ),
+        confidence: 0.92,
+        data: {
+          wholesalerName: "Preferred Wholesaler",
+          items: orderItems
+        }
+      };
+    }
+  }
   const hasExplicitAddPhrase = /\b(stock|inventory|godown)\b/i.test(lower) || /(?:add\s*kar(?:do|o)?|add\s*kr(?:do)?|jod\s*do|daal\s*do)/i.test(lower) && !/\b(udhaar|khate|bill|for|ke liye|ke naam|rupay|rupaye|rs)\b/i.test(lower);
   if (hasExplicitAddPhrase && !/\b(udhaar|bill|site|naam\s+pe|for|ke liye)\b/i.test(lower)) {
     const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z0-9&\s]+?)(?:\s+(?:stock|inventory|add|mein|me|at|₹|rs)|$)/i);
@@ -2294,6 +2386,26 @@ function createApp() {
       res.json({ executed: true, invoice });
       return;
     }
+    if (parsed.intent === "wholesaler_order") {
+      const order = {
+        id: `wo-${crypto3.randomUUID().slice(0, 8)}`,
+        userId: ownerId,
+        wholesalerName: parsed.data.wholesalerName || "Preferred Wholesaler",
+        items: (parsed.data.items ?? []).map((it) => ({
+          name: it.name,
+          qty: it.qty || 1,
+          unit: it.unit || "pcs"
+        })),
+        status: "confirmed",
+        originalTranscript: parsed.transcript,
+        date: today,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      db.wholesalerOrders.unshift(order);
+      saveDb();
+      res.json({ executed: true, wholesalerOrder: order });
+      return;
+    }
     res.json({ executed: false, parsed });
   });
   app2.get("/api/catalog", requireAuth, (req, res) => {
@@ -2445,7 +2557,7 @@ function createApp() {
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
     const isStaff = user.staffType === "staff";
-    const allEntries = db.khata.filter((k) => k.userId === ownerId);
+    const allEntries = db.khata.filter((k) => k.userId === ownerId && (!isStaff || k.type === "udhaar"));
     const dateFiltered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
     const getEntryMethod = (e) => {
       if (e.paymentMethod) return e.paymentMethod;
@@ -2672,6 +2784,10 @@ function createApp() {
   });
   app2.post("/api/sops", requireAuth, (req, res) => {
     const user = req.user;
+    if (user.staffType === "staff") {
+      res.status(403).json({ error: "Only business owners can add SOPs." });
+      return;
+    }
     const { title, category, content } = req.body;
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
@@ -2686,6 +2802,149 @@ function createApp() {
     db.sops.unshift(sop);
     saveDb();
     res.status(201).json({ sop });
+  });
+  app2.get("/api/wholesaler-orders", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    res.json({ orders: db.wholesalerOrders.filter((o) => o.userId === ownerId) });
+  });
+  app2.post("/api/wholesaler-orders", requireAuth, (req, res) => {
+    const user = req.user;
+    const { wholesalerName, items, status } = req.body;
+    if (!items || items.length === 0) {
+      res.status(400).json({ error: "At least one item is required for wholesaler order list." });
+      return;
+    }
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const order = {
+      id: `wo-${crypto3.randomUUID().slice(0, 8)}`,
+      userId: ownerId,
+      wholesalerName: wholesalerName?.trim() || "Preferred Wholesaler",
+      items: items.map((i) => ({
+        name: i.name.trim(),
+        qty: Number(i.qty) || 1,
+        unit: i.unit || "pcs",
+        notes: i.notes
+      })),
+      status: status || "confirmed",
+      date: todayISO(),
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db.wholesalerOrders.unshift(order);
+    saveDb();
+    res.status(201).json({ order });
+  });
+  app2.put("/api/location", requireAuth, async (req, res) => {
+    const user = req.user;
+    const { latitude, longitude, address, locationShared } = req.body;
+    const db = loadDb();
+    const stored = db.users.find((u) => u.id === user.id);
+    if (!stored) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    let resolvedAddress = address?.trim() || stored.address || "";
+    const mapsKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY || "";
+    if (!address && typeof latitude === "number" && typeof longitude === "number" && mapsKey) {
+      try {
+        const geoRes = await fetch(
+          `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${mapsKey}`
+        );
+        const geoJson = await geoRes.json();
+        if (geoJson.results?.[0]?.formatted_address) {
+          resolvedAddress = geoJson.results[0].formatted_address;
+        }
+      } catch {
+      }
+    }
+    if (typeof latitude === "number") stored.latitude = latitude;
+    if (typeof longitude === "number") stored.longitude = longitude;
+    if (resolvedAddress) stored.address = resolvedAddress;
+    if (typeof locationShared === "boolean") stored.locationShared = locationShared;
+    saveDb();
+    res.json({ user: sanitizeUser(stored) });
+  });
+  app2.get("/api/wholesalers/nearby", requireAuth, (req, res) => {
+    const user = req.user;
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+    const db = loadDb();
+    const toRad = (deg) => deg * Math.PI / 180;
+    const haversineKm = (lat1, lon1, lat2, lon2) => {
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+    };
+    const userCat = (user.subCategory || "").toLowerCase();
+    const isGroceryLike = /kirana|grocery|fmcg|general|supermarket|provision/i.test(userCat);
+    const wholesalers = db.users.filter((u) => {
+      if (u.role !== "wholesaler" || u.id === user.id) return false;
+      const wCat = (u.subCategory || "").toLowerCase();
+      if (!userCat || wCat === userCat) return true;
+      if (isGroceryLike && /kirana|grocery|fmcg|general|wholesale/i.test(wCat)) return true;
+      return wCat.includes(userCat) || userCat.includes(wCat);
+    }).map((u) => {
+      const safe = sanitizeUser(u);
+      const distanceKm = hasCoords && typeof u.latitude === "number" && typeof u.longitude === "number" ? haversineKm(lat, lng, u.latitude, u.longitude) : null;
+      return { ...safe, distanceKm };
+    }).sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
+    res.json({ wholesalers });
+  });
+  app2.post("/api/wholesalers/requests", requireAuth, (req, res) => {
+    const user = req.user;
+    const { wholesalerId, message, shareLocation, latitude, longitude, address } = req.body;
+    const db = loadDb();
+    const wholesaler = db.users.find((u) => u.id === wholesalerId && u.role === "wholesaler");
+    if (!wholesaler) {
+      res.status(404).json({ error: "Registered wholesaler not found." });
+      return;
+    }
+    const reqRecord = {
+      id: `wr-${crypto3.randomUUID().slice(0, 8)}`,
+      shopkeeperId: user.id,
+      shopkeeperName: user.name,
+      shopkeeperBusiness: user.businessName,
+      shopkeeperPhone: user.phone,
+      shopkeeperEmail: user.email,
+      shopkeeperCategory: user.subCategory,
+      shopkeeperLat: shareLocation ? latitude ?? user.latitude : void 0,
+      shopkeeperLng: shareLocation ? longitude ?? user.longitude : void 0,
+      shopkeeperAddress: shareLocation ? address ?? user.address : void 0,
+      wholesalerId: wholesaler.id,
+      wholesalerBusiness: wholesaler.businessName,
+      message: message?.trim() || "Interested in bulk stock pricing & delivery.",
+      status: "pending",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db.wholesalerRequests.unshift(reqRecord);
+    saveDb();
+    res.status(201).json({ request: reqRecord });
+  });
+  app2.get("/api/wholesalers/requests", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    const requests = user.role === "wholesaler" ? db.wholesalerRequests.filter((r) => r.wholesalerId === user.id) : db.wholesalerRequests.filter((r) => r.shopkeeperId === user.id);
+    res.json({ requests });
+  });
+  app2.patch("/api/wholesalers/requests/:id", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    const record = db.wholesalerRequests.find(
+      (r) => r.id === req.params.id && r.wholesalerId === user.id
+    );
+    if (!record) {
+      res.status(404).json({ error: "Request not found" });
+      return;
+    }
+    const { status } = req.body;
+    if (status) record.status = status;
+    saveDb();
+    res.json({ request: record });
   });
   const distDir = path3.resolve(process.cwd(), "dist");
   if (process.env.NODE_ENV === "production" && fs3.existsSync(distDir)) {

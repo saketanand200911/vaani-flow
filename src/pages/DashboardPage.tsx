@@ -233,33 +233,37 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="vf-metrics-grid">
-              <InteractiveTiltCard maxTilt={3}>
-                <div className="vf-card vf-card-interactive h-full p-4 sm:p-5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#77736B]">
-                    <span>Today&apos;s Sales</span>
-                    <IndianRupee className="h-4 w-4 text-[#294B38]" />
-                  </div>
-                  <div className="vf-metric-value mt-2 font-extrabold text-[#294B38]">
-                    ₹{todaysSales}
-                  </div>
-                  <div className="mt-1 text-[11px] text-[#77736B]">Cash, UPI &amp; udhaar today</div>
-                </div>
-              </InteractiveTiltCard>
+              {user.staffType !== 'staff' && (
+                <>
+                  <InteractiveTiltCard maxTilt={3}>
+                    <div className="vf-card vf-card-interactive h-full p-4 sm:p-5">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#77736B]">
+                        <span>Today&apos;s Sales</span>
+                        <IndianRupee className="h-4 w-4 text-[#294B38]" />
+                      </div>
+                      <div className="vf-metric-value mt-2 font-extrabold text-[#294B38]">
+                        ₹{todaysSales}
+                      </div>
+                      <div className="mt-1 text-[11px] text-[#77736B]">Cash, UPI &amp; udhaar today</div>
+                    </div>
+                  </InteractiveTiltCard>
 
-              <InteractiveTiltCard maxTilt={3}>
-                <div className="vf-card vf-card-interactive h-full p-4 sm:p-5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#77736B]">
-                    <span>Monthly Revenue</span>
-                    <Receipt className="h-4 w-4 text-[#668875]" />
-                  </div>
-                  <div className="vf-metric-value mt-2 font-extrabold text-[#294B38]">
-                    ₹{monthlyRevenue}
-                  </div>
-                  <div className="mt-1 text-[11px] text-[#77736B]">
-                    All-time sales: ₹{summary.totalSales}
-                  </div>
-                </div>
-              </InteractiveTiltCard>
+                  <InteractiveTiltCard maxTilt={3}>
+                    <div className="vf-card vf-card-interactive h-full p-4 sm:p-5">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#77736B]">
+                        <span>Monthly Revenue</span>
+                        <Receipt className="h-4 w-4 text-[#668875]" />
+                      </div>
+                      <div className="vf-metric-value mt-2 font-extrabold text-[#294B38]">
+                        ₹{monthlyRevenue}
+                      </div>
+                      <div className="mt-1 text-[11px] text-[#77736B]">
+                        All-time sales: ₹{summary.totalSales}
+                      </div>
+                    </div>
+                  </InteractiveTiltCard>
+                </>
+              )}
 
               {user.staffType !== 'staff' && (
               <InteractiveTiltCard maxTilt={3}>

@@ -14,8 +14,9 @@ interface Props {
 }
 
 export default function StaffLearningPanel({ language, sops, onRefresh }: Props) {
-  const { uiLang } = useAuth();
+  const { user, uiLang } = useAuth();
   const t = UI_TEXT[uiLang];
+  const isStaff = user?.staffType === 'staff';
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,7 +67,7 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
         </span>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={`grid gap-6 ${isStaff ? '' : 'lg:grid-cols-2'}`}>
         <div className="rounded-2xl border border-[#B7A394] bg-[#F5F1EA] p-4">
           <p className="mb-2 text-xs font-semibold text-[#294B38]">
             New staff? Ask any question about rates, safety, or how to log work:
@@ -132,39 +133,41 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
           </div>
         </div>
 
-        <form onSubmit={handleAddSop} className="space-y-3 rounded-2xl border border-[#B7A394] bg-[#F5F1EA] p-4">
-          <div className="text-xs font-bold text-[#292820]">{t.addSopTitle}</div>
-          <VoiceInput
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onVoiceValue={(v) => setTitle(v)}
-            placeholder="Title (e.g., Standard AC Service Rates)"
-            className="bg-white py-2 text-xs"
-          />
-          <VoiceInput
-            type="text"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            onVoiceValue={(v) => setCategory(v)}
-            placeholder="Category"
-            className="bg-white py-2 text-xs"
-          />
-          <VoiceTextarea
-            rows={3}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            onVoiceValue={(v) => setContent(v)}
-            placeholder="Speak or type step-by-step instructions, rates, or safety checklist..."
-            className="bg-white py-2 text-xs"
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#294B38] px-4 py-2 text-xs font-bold text-white hover:bg-[#203D2D]"
-          >
-            <Plus className="h-3.5 w-3.5" /> {t.saveSopBtn}
-          </button>
-        </form>
+        {!isStaff && (
+          <form onSubmit={handleAddSop} className="space-y-3 rounded-2xl border border-[#B7A394] bg-[#F5F1EA] p-4">
+            <div className="text-xs font-bold text-[#292820]">{t.addSopTitle}</div>
+            <VoiceInput
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onVoiceValue={(v) => setTitle(v)}
+              placeholder="Title (e.g., Standard AC Service Rates)"
+              className="bg-white py-2 text-xs"
+            />
+            <VoiceInput
+              type="text"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              onVoiceValue={(v) => setCategory(v)}
+              placeholder="Category"
+              className="bg-white py-2 text-xs"
+            />
+            <VoiceTextarea
+              rows={3}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              onVoiceValue={(v) => setContent(v)}
+              placeholder="Speak or type step-by-step instructions, rates, or safety checklist..."
+              className="bg-white py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#294B38] px-4 py-2 text-xs font-bold text-white hover:bg-[#203D2D]"
+            >
+              <Plus className="h-3.5 w-3.5" /> {t.saveSopBtn}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

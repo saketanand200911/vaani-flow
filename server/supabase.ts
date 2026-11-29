@@ -53,6 +53,10 @@ function mapUserToRow(u: StoredUser) {
     upi_id: u.upiId ?? null,
     bank_account: u.bankAccount ?? null,
     ifsc_code: u.ifscCode ?? null,
+    latitude: u.latitude ?? null,
+    longitude: u.longitude ?? null,
+    address: u.address ?? null,
+    location_shared: Boolean(u.locationShared),
     onboarded: u.onboarded,
     created_at: u.createdAt,
   };
@@ -75,6 +79,10 @@ function mapRowToUser(row: Record<string, unknown>): StoredUser {
     upiId: row.upi_id ? String(row.upi_id) : undefined,
     bankAccount: row.bank_account ? String(row.bank_account) : undefined,
     ifscCode: row.ifsc_code ? String(row.ifsc_code) : undefined,
+    latitude: row.latitude !== null && row.latitude !== undefined ? Number(row.latitude) : undefined,
+    longitude: row.longitude !== null && row.longitude !== undefined ? Number(row.longitude) : undefined,
+    address: row.address ? String(row.address) : undefined,
+    locationShared: Boolean(row.location_shared),
     onboarded: Boolean(row.onboarded),
     createdAt: String(row.created_at),
   };

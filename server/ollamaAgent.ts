@@ -132,6 +132,9 @@ function parseControlCommand(
   if (hasNavVerb && !hasBillingAmounts) {
     let route = '';
     if (/khatabook|khata\s*book|khata|udhaar|udhar|ledger|credit\s*book/i.test(lower)) route = '/khatabook';
+    else if (/wholesaler\s*(?:order|list|delivery)|delivery\s*list|order\s*list/i.test(lower)) route = '/wholesaler-orders';
+    else if (/(?:shopkeeper|incoming)\s*requests?|requests?\s*(?:page|portal|list)/i.test(lower)) route = '/wholesaler-requests';
+    else if (/wholesalers?|aas\s*paas|nearby\s*wholesaler|distributors?/i.test(lower)) route = '/wholesalers';
     else if (/billing|bill\s*page|calculator|calc|hisab/i.test(lower)) route = '/billing';
     else if (/inventory|stock|samaan|maal|godown|products?/i.test(lower)) route = '/inventory';
     else if (/sites?|field/i.test(lower)) route = '/sites';
@@ -206,6 +209,9 @@ export async function parseVoiceCommand(
     return deterministic;
   }
   if (deterministic.intent === 'inventory_add' && deterministic.data.needsMoreInfo) {
+    return deterministic;
+  }
+  if (deterministic.intent === 'wholesaler_order' && deterministic.data.items && deterministic.data.items.length > 0) {
     return deterministic;
   }
 
@@ -638,6 +644,54 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   // 3. Voice Calculator
   const mathResult = parseMathCommand(transcript, context);
   if (mathResult) return mathResult;
+
+  // 3.5. Wholesaler Delivery Order List (separate from inventory & khatabook)
+  const isWholesalerOrder =
+    (/\b(wholesaler|distributor|supplier|godown\s*order|delivery\s*list|order\s*list)\b/i.test(lower) &&
+      /\b(list|order|deliver|delivery|bhejna|bhejo|mangwana|chahiye|deni|dena|items?)\b/i.test(lower)) ||
+    /\b(wholesaler\s+ko\s+(?:list|bhejna|bhejo|dena|deni)|delivery\s+list)\b/i.test(lower);
+  if (isWholesalerOrder) {
+    const cleanedOrder = transcript
+      .replace(/^(?:wholesaler\s*(?:ko|order|delivery)?\s*(?:list|ke\s*liye)?[:\-\s]*)/i, '')
+      .replace(/\b(?:wholesaler|distributor|supplier)\s*(?:ko|ke\s*liye)?\s*(?:bhejna\s*hai|bhejo|deni\s*hai|dena\s*hai|deliver\s*karna\s*hai|order\s*list)?/gi, '')
+      .replace(/\s+(?=\d+(?:\.\d+)?\s*(?:kilo|kg|gram|gm|g|packet|packets|bora|carton|box|pcs|litre|l)\b)/gi, ', ')
+      .trim();
+    const orderClauses = cleanedOrder
+      .split(/\s*(?:,|\band\b|\baur\b|&)\s*/i)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const orderItems: Array<{ name: string; qty: number; unit: string; rate: number; amount: number }> = [];
+    for (const clause of orderClauses) {
+      const m = clause.match(/(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|carton|box|pcs|litre|l)?\s+([a-zA-Z0-9\s\-&]+)$/i);
+      if (m) {
+        const qty = Number(m[1]) || 1;
+        const rawUnit = (m[2] || 'pcs').toLowerCase();
+        const unit = rawUnit === 'kilo' ? 'kg' : rawUnit === 'packets' ? 'packet' : rawUnit;
+        const rawName = m[3].trim();
+        const matchedCat = findBestCatalogMatch(rawName);
+        const name = matchedCat ? matchedCat.name : translateItemName(rawName);
+        orderItems.push({ name, qty, unit, rate: matchedCat?.priceInr ?? 0, amount: 0 });
+      }
+    }
+    if (orderItems.length > 0) {
+      return {
+        intent: 'wholesaler_order',
+        engine: 'fallback',
+        transcript,
+        englishSummary: localizeMsg(
+          context.language,
+          `Wholesaler delivery list ready (${orderItems.length} items) — confirm & PDF download karein.`,
+          `होलसेलर डिलीवरी लिस्ट तैयार है (${orderItems.length} आइटम) — कन्फर्म करें और PDF डाउनलोड करें।`,
+          `Wholesaler delivery list ready (${orderItems.length} items) — confirm to save & download PDF.`,
+        ),
+        confidence: 0.92,
+        data: {
+          wholesalerName: 'Preferred Wholesaler',
+          items: orderItems,
+        },
+      };
+    }
+  }
 
   // 4. Inventory Add (ONLY when explicit stock/inventory/add-product intent, never for normal bills)
   const hasExplicitAddPhrase =

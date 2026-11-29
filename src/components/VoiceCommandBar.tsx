@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mic, MicOff, Send, CheckCircle2, X, Sparkles } from 'lucide-react';
-import type { KhataEntry, SupportedLanguage, UserRole, VoiceParseResult } from '../../shared/types';
+import type { KhataEntry, SupportedLanguage, UserRole, VoiceParseResult, WholesalerOrderList } from '../../shared/types';
 import UpiPaymentQr from './UpiPaymentQr';
+import { downloadWholesalerOrderPdf } from '../utils/pdfGenerator';
 import { TRADE_PRESETS } from '../../shared/tradeConfig';
 import { apiFetch } from '../api/client';
 import { useSpeechInput } from '../voice/useSpeechInput';
@@ -117,7 +118,9 @@ export default function VoiceCommandBar({
     if (!preview) return;
     setExecuting(true);
     try {
-      const execRes = await apiFetch<{ khataEntry?: KhataEntry } & Record<string, unknown>>('/api/voice/execute', {
+      const execRes = await apiFetch<
+        { khataEntry?: KhataEntry; wholesalerOrder?: WholesalerOrderList } & Record<string, unknown>
+      >('/api/voice/execute', {
         method: 'POST',
         body: JSON.stringify(preview),
       });
@@ -125,6 +128,9 @@ export default function VoiceCommandBar({
         setSavedBill(execRes.khataEntry);
         setPaymentChoice(null);
         setShowQrModal(false);
+      }
+      if (execRes.wholesalerOrder && user) {
+        downloadWholesalerOrderPdf(execRes.wholesalerOrder, user.businessName);
       }
       onExecuted(preview, execRes);
       setStatusMsg(`Saved: ${preview.englishSummary}`);

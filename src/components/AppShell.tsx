@@ -8,13 +8,16 @@ import {
   FileText,
   GraduationCap,
   Home,
+  Inbox,
   LogOut,
+  MapPin,
   Menu,
   MoreHorizontal,
   Package,
   Receipt,
   Settings,
   Sliders,
+  Truck,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -42,16 +45,26 @@ export default function AppShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const isField = user?.role === 'field_worker';
+  const isWholesaler = user?.role === 'wholesaler';
 
   const sidebarItems = [
     { to: '/dashboard', label: 'Home', icon: Home },
     ...(isField
       ? [{ to: '/sites', label: 'Site Materials', icon: ClipboardList }]
-      : [
-          { to: '/billing', label: 'Billing & Calculator', icon: Receipt },
-          { to: '/inventory', label: 'Inventory', icon: Package },
-          { to: '/khatabook', label: 'Khatabook', icon: BookOpen },
-        ]),
+      : isWholesaler
+        ? [
+            { to: '/wholesaler-requests', label: 'Shopkeeper Requests', icon: Inbox },
+            { to: '/billing', label: 'Bulk Billing', icon: Receipt },
+            { to: '/inventory', label: 'Wholesale Stock', icon: Package },
+            { to: '/khatabook', label: 'Khatabook', icon: BookOpen },
+          ]
+        : [
+            { to: '/billing', label: 'Billing & Calculator', icon: Receipt },
+            { to: '/inventory', label: 'Inventory', icon: Package },
+            { to: '/khatabook', label: 'Khatabook', icon: BookOpen },
+            { to: '/wholesaler-orders', label: 'Order List', icon: Truck },
+            { to: '/wholesalers', label: 'Wholesalers', icon: MapPin },
+          ]),
     { to: '/invoices', label: 'Invoices', icon: FileText },
     { to: '/learning', label: 'Staff Learning', icon: GraduationCap },
     { to: '/onboarding', label: 'Customize', icon: Sliders },
@@ -65,12 +78,19 @@ export default function AppShell({
         { to: '/invoices', label: 'Invoices', icon: FileText },
         { to: '/learning', label: 'Reports', icon: GraduationCap },
       ]
-    : [
-        { to: '/dashboard', label: 'Home', icon: Home },
-        { to: '/billing', label: 'Billing', icon: Receipt },
-        { to: '/inventory', label: 'Inventory', icon: Package },
-        { to: '/khatabook', label: 'Reports', icon: BookOpen },
-      ];
+    : isWholesaler
+      ? [
+          { to: '/dashboard', label: 'Home', icon: Home },
+          { to: '/wholesaler-requests', label: 'Requests', icon: Inbox },
+          { to: '/billing', label: 'Billing', icon: Receipt },
+          { to: '/inventory', label: 'Stock', icon: Package },
+        ]
+      : [
+          { to: '/dashboard', label: 'Home', icon: Home },
+          { to: '/billing', label: 'Billing', icon: Receipt },
+          { to: '/wholesalers', label: 'Wholesalers', icon: MapPin },
+          { to: '/wholesaler-orders', label: 'Order List', icon: Truck },
+        ];
 
   const todayLabel = new Date().toLocaleDateString('en-IN', {
     day: 'numeric',

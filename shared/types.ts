@@ -37,7 +37,47 @@ export interface UserProfile {
   upiId?: string;
   bankAccount?: string;
   ifscCode?: string;
+  latitude?: number;
+  longitude?: number;
+  address?: string;
+  locationShared?: boolean;
   onboarded: boolean;
+  createdAt: string;
+}
+
+export interface WholesalerOrderItem {
+  name: string;
+  qty: number;
+  unit: string;
+  notes?: string;
+}
+
+export interface WholesalerOrderList {
+  id: string;
+  userId: string;
+  wholesalerName: string;
+  items: WholesalerOrderItem[];
+  status: 'draft' | 'confirmed' | 'sent';
+  originalTranscript?: string;
+  date: string;
+  createdAt: string;
+}
+
+export interface WholesalerRequest {
+  id: string;
+  shopkeeperId: string;
+  shopkeeperName: string;
+  shopkeeperBusiness: string;
+  shopkeeperPhone?: string;
+  shopkeeperEmail?: string;
+  shopkeeperCategory: string;
+  shopkeeperLat?: number;
+  shopkeeperLng?: number;
+  shopkeeperAddress?: string;
+  wholesalerId: string;
+  wholesalerBusiness: string;
+  message: string;
+  status: 'pending' | 'accepted' | 'completed';
   createdAt: string;
 }
 
@@ -132,6 +172,7 @@ export type VoiceIntentType =
   | 'navigate'
   | 'set_language'
   | 'download_pdf'
+  | 'wholesaler_order'
   | 'unknown';
 
 export interface VoiceParseResult {
@@ -158,6 +199,7 @@ export interface VoiceParseResult {
     laborCharge?: number;
     answer?: string;
     route?: string;
+    wholesalerName?: string;
     uiLangCode?: 'en' | 'hi' | 'mr' | 'ta' | 'te' | 'bn' | 'gu' | 'pa' | 'kn';
     onboarding?: {
       role?: UserRole;

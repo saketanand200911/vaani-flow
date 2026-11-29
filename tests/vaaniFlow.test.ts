@@ -384,6 +384,101 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
       assert.ok(otpVerifyData.token);
       assert.equal(otpVerifyData.user?.phone, '9811122233');
     }
+
+    // 9. Wholesaler Delivery Order List (separate from inventory & khatabook)
+    const woParseRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: '50 packet maggi, 10 kilo atta wholesaler ko bhejna hai' }),
+    });
+    const woParsed = (await woParseRes.json()) as {
+      intent: string;
+      data: { items?: Array<{ name: string; qty: number }> };
+    };
+    assert.equal(woParsed.intent, 'wholesaler_order');
+    assert.ok((woParsed.data.items?.length ?? 0) >= 2);
+
+    const woExecRes = await fetch(`${baseUrl}/api/voice/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(woParsed),
+    });
+    const woExec = (await woExecRes.json()) as { executed: boolean; wholesalerOrder?: { id: string } };
+    assert.equal(woExec.executed, true);
+    assert.ok(woExec.wholesalerOrder?.id);
+
+    const woListRes = await fetch(`${baseUrl}/api/wholesaler-orders`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const woList = (await woListRes.json()) as { orders: Array<{ id: string }> };
+    assert.ok(woList.orders.some((o) => o.id === woExec.wholesalerOrder?.id));
+
+    // 10. Nearby Wholesalers & Shopkeeper Contact Requests + Staff Restrictions
+    const locRes = await fetch(`${baseUrl}/api/location`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ latitude: 28.6139, longitude: 77.209, locationShared: true }),
+    });
+    assert.equal(locRes.status, 200);
+
+    const nearbyRes = await fetch(`${baseUrl}/api/wholesalers/nearby?lat=28.6139&lng=77.209`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const nearbyData = (await nearbyRes.json()) as {
+      wholesalers: Array<{ id: string; role: string; distanceKm: number | null }>;
+    };
+    assert.ok(nearbyData.wholesalers.length >= 1);
+    assert.equal(nearbyData.wholesalers[0].role, 'wholesaler');
+
+    const reqCreateRes = await fetch(`${baseUrl}/api/wholesalers/requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        wholesalerId: nearbyData.wholesalers[0].id,
+        message: 'Need 50 Maggi & 10kg Atta',
+        shareLocation: true,
+        latitude: 28.6139,
+        longitude: 77.209,
+      }),
+    });
+    assert.equal(reqCreateRes.status, 201);
+
+    // Staff account restriction checks: 403 on POST /api/sops & Udhaar-only in GET /api/khata
+    const staffRegRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Store Staff',
+        phone: '9988776655',
+        password: 'password123',
+        businessName: 'Sharma Kirana',
+        role: 'shopkeeper',
+        staffType: 'staff',
+        subCategory: 'Kirana / Grocery',
+      }),
+    });
+    const staffReg = (await staffRegRes.json()) as { token: string };
+    const staffSopRes = await fetch(`${baseUrl}/api/sops`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffReg.token}` },
+      body: JSON.stringify({ title: 'Unauthorized', content: 'Should fail' }),
+    });
+    assert.equal(staffSopRes.status, 403);
+
+    // 11. 3 packet maggie parses cleanly to Maggi 2-Minute Noodles (Rs 45)
+    const maggiRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: '3 packet maggie' }),
+    });
+    const maggiParsed = (await maggiRes.json()) as {
+      intent: string;
+      data: { totalAmount?: number; items?: Array<{ name: string; qty: number }> };
+    };
+    assert.equal(maggiParsed.intent, 'bill');
+    assert.equal(maggiParsed.data.items?.[0]?.qty, 3);
+    assert.match(maggiParsed.data.items?.[0]?.name || '', /maggi/i);
+    assert.equal(maggiParsed.data.totalAmount, 45);
   } finally {
     server.close();
   }

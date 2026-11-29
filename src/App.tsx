@@ -12,6 +12,9 @@ import SitesPage from './pages/SitesPage';
 import InvoicesPage from './pages/InvoicesPage';
 import LearningPage from './pages/LearningPage';
 import SettingsPage from './pages/SettingsPage';
+import WholesalerOrdersPage from './pages/WholesalerOrdersPage';
+import NearbyWholesalersPage from './pages/NearbyWholesalersPage';
+import WholesalerRequestsPage from './pages/WholesalerRequestsPage';
 import FloatingVoiceOrb from './components/FloatingVoiceOrb';
 import HeroSculpture3D from './components/HeroSculpture3D';
 
@@ -143,6 +146,9 @@ export default function App() {
             <Route path="/sites" element={<SitesPage />} />
             <Route path="/invoices" element={<InvoicesPage />} />
             <Route path="/learning" element={<LearningPage />} />
+            <Route path="/wholesaler-orders" element={<WholesalerOrdersPage />} />
+            <Route path="/wholesalers" element={<NearbyWholesalersPage />} />
+            <Route path="/wholesaler-requests" element={<WholesalerRequestsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

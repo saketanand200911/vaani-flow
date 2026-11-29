@@ -8,6 +8,8 @@ import type {
   SiteMaterial,
   StaffSop,
   UserProfile,
+  WholesalerOrderList,
+  WholesalerRequest,
 } from '../shared/types.ts';
 
 import { hydrateDbFromSupabase, syncStateToSupabase } from './supabase.ts';
@@ -32,6 +34,8 @@ export interface DatabaseState {
   siteMaterials: SiteMaterial[];
   invoices: FieldInvoice[];
   sops: StaffSop[];
+  wholesalerOrders: WholesalerOrderList[];
+  wholesalerRequests: WholesalerRequest[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
@@ -109,6 +113,44 @@ function createSeedState(): DatabaseState {
         subCategory: 'AC / Appliance Mechanic',
         modules: ['site_materials', 'field_invoice', 'calculator', 'staff_learning'],
         language: 'Hinglish',
+        onboarded: true,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'demo-wholesaler-1',
+        name: 'Rajesh Gupta',
+        phone: '9811223344',
+        email: 'gupta.fmcg@vaaniflow.in',
+        passwordHash: hashPassword('demo123'),
+        businessName: 'Gupta FMCG & Kirana Wholesale Mart',
+        role: 'wholesaler',
+        staffType: 'owner',
+        subCategory: 'Kirana / Grocery',
+        modules: ['billing', 'calculator', 'inventory', 'khatabook', 'staff_learning'],
+        language: 'Hinglish',
+        latitude: 28.6139,
+        longitude: 77.209,
+        address: 'Shop 14, Khari Baoli Grain Market, Delhi',
+        locationShared: true,
+        onboarded: true,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'demo-wholesaler-2',
+        name: 'Suresh Agarwal',
+        phone: '9871002233',
+        email: 'agarwal.mart@vaaniflow.in',
+        passwordHash: hashPassword('demo123'),
+        businessName: 'Agarwal Super Wholesale Agency',
+        role: 'wholesaler',
+        staffType: 'owner',
+        subCategory: 'FMCG Distributor',
+        modules: ['billing', 'calculator', 'inventory', 'khatabook', 'staff_learning'],
+        language: 'Hinglish',
+        latitude: 28.6304,
+        longitude: 77.2177,
+        address: 'Block C-8, Sadar Bazar Wholesale Hub, New Delhi',
+        locationShared: true,
         onboarded: true,
         createdAt: new Date().toISOString(),
       },
@@ -263,6 +305,8 @@ function createSeedState(): DatabaseState {
         updatedAt: new Date().toISOString(),
       },
     ],
+    wholesalerOrders: [],
+    wholesalerRequests: [],
   };
 }
 
@@ -278,6 +322,8 @@ export function loadDb(): DatabaseState {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(raw) as DatabaseState;
       if (!parsed.ipSessions) parsed.ipSessions = {};
+      if (!parsed.wholesalerOrders) parsed.wholesalerOrders = [];
+      if (!parsed.wholesalerRequests) parsed.wholesalerRequests = [];
       memoryState = parsed;
       return memoryState;
     } catch {

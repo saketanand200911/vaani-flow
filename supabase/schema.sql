@@ -17,6 +17,10 @@ create table if not exists vf_users (
   upi_id text,
   bank_account text,
   ifsc_code text,
+  latitude numeric,
+  longitude numeric,
+  address text,
+  location_shared boolean not null default false,
   onboarded boolean not null default false,
   created_at timestamptz not null default now()
 );

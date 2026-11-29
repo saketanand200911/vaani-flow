@@ -767,6 +767,27 @@ export function createApp() {
       return;
     }
 
+    if (parsed.intent === 'wholesaler_order') {
+      const order = {
+        id: `wo-${crypto.randomUUID().slice(0, 8)}`,
+        userId: ownerId,
+        wholesalerName: parsed.data.wholesalerName || 'Preferred Wholesaler',
+        items: (parsed.data.items ?? []).map((it) => ({
+          name: it.name,
+          qty: it.qty || 1,
+          unit: it.unit || 'pcs',
+        })),
+        status: 'confirmed' as const,
+        originalTranscript: parsed.transcript,
+        date: today,
+        createdAt: new Date().toISOString(),
+      };
+      db.wholesalerOrders.unshift(order);
+      saveDb();
+      res.json({ executed: true, wholesalerOrder: order });
+      return;
+    }
+
     res.json({ executed: false, parsed });
   });
 
@@ -943,7 +964,7 @@ export function createApp() {
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
     const isStaff = user.staffType === 'staff';
-    const allEntries = db.khata.filter((k) => k.userId === ownerId);
+    const allEntries = db.khata.filter((k) => k.userId === ownerId && (!isStaff || k.type === 'udhaar'));
     const dateFiltered = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
 
     const getEntryMethod = (e: typeof allEntries[number]) => {
@@ -1243,6 +1264,10 @@ export function createApp() {
 
   app.post('/api/sops', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
+    if (user.staffType === 'staff') {
+      res.status(403).json({ error: 'Only business owners can add SOPs.' });
+      return;
+    }
     const { title, category, content } = req.body;
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
@@ -1257,6 +1282,197 @@ export function createApp() {
     db.sops.unshift(sop);
     saveDb();
     res.status(201).json({ sop });
+  });
+
+  // Wholesaler Delivery Order Lists (separate log from inventory & khatabook)
+  app.get('/api/wholesaler-orders', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    res.json({ orders: db.wholesalerOrders.filter((o) => o.userId === ownerId) });
+  });
+
+  app.post('/api/wholesaler-orders', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { wholesalerName, items, status } = req.body as {
+      wholesalerName?: string;
+      items?: Array<{ name: string; qty: number; unit: string; notes?: string }>;
+      status?: 'draft' | 'confirmed' | 'sent';
+    };
+    if (!items || items.length === 0) {
+      res.status(400).json({ error: 'At least one item is required for wholesaler order list.' });
+      return;
+    }
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const order = {
+      id: `wo-${crypto.randomUUID().slice(0, 8)}`,
+      userId: ownerId,
+      wholesalerName: wholesalerName?.trim() || 'Preferred Wholesaler',
+      items: items.map((i) => ({
+        name: i.name.trim(),
+        qty: Number(i.qty) || 1,
+        unit: i.unit || 'pcs',
+        notes: i.notes,
+      })),
+      status: status || ('confirmed' as const),
+      date: todayISO(),
+      createdAt: new Date().toISOString(),
+    };
+    db.wholesalerOrders.unshift(order);
+    saveDb();
+    res.status(201).json({ order });
+  });
+
+  // Location Sharing (Shopkeeper & Wholesaler) + Google Maps Reverse Geocoding
+  app.put('/api/location', requireAuth, async (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { latitude, longitude, address, locationShared } = req.body as {
+      latitude?: number;
+      longitude?: number;
+      address?: string;
+      locationShared?: boolean;
+    };
+    const db = loadDb();
+    const stored = db.users.find((u) => u.id === user.id);
+    if (!stored) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    let resolvedAddress = address?.trim() || stored.address || '';
+    const mapsKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY || '';
+    if (!address && typeof latitude === 'number' && typeof longitude === 'number' && mapsKey) {
+      try {
+        const geoRes = await fetch(
+          `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${mapsKey}`,
+        );
+        const geoJson = (await geoRes.json()) as {
+          results?: Array<{ formatted_address?: string }>;
+        };
+        if (geoJson.results?.[0]?.formatted_address) {
+          resolvedAddress = geoJson.results[0].formatted_address;
+        }
+      } catch {
+        // Fallback silently to coordinates
+      }
+    }
+
+    if (typeof latitude === 'number') stored.latitude = latitude;
+    if (typeof longitude === 'number') stored.longitude = longitude;
+    if (resolvedAddress) stored.address = resolvedAddress;
+    if (typeof locationShared === 'boolean') stored.locationShared = locationShared;
+    saveDb();
+    res.json({ user: sanitizeUser(stored) });
+  });
+
+  // Nearby Registered Wholesalers (matched by trade/subCategory)
+  app.get('/api/wholesalers/nearby', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+    const db = loadDb();
+
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+    };
+
+    const userCat = (user.subCategory || '').toLowerCase();
+    const isGroceryLike = /kirana|grocery|fmcg|general|supermarket|provision/i.test(userCat);
+
+    const wholesalers = db.users
+      .filter((u) => {
+        if (u.role !== 'wholesaler' || u.id === user.id) return false;
+        const wCat = (u.subCategory || '').toLowerCase();
+        if (!userCat || wCat === userCat) return true;
+        if (isGroceryLike && /kirana|grocery|fmcg|general|wholesale/i.test(wCat)) return true;
+        return wCat.includes(userCat) || userCat.includes(wCat);
+      })
+      .map((u) => {
+        const safe = sanitizeUser(u);
+        const distanceKm =
+          hasCoords && typeof u.latitude === 'number' && typeof u.longitude === 'number'
+            ? haversineKm(lat, lng, u.latitude, u.longitude)
+            : null;
+        return { ...safe, distanceKm };
+      })
+      .sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
+
+    res.json({ wholesalers });
+  });
+
+  // Shopkeeper <-> Wholesaler Contact & Location Reveal Requests
+  app.post('/api/wholesalers/requests', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { wholesalerId, message, shareLocation, latitude, longitude, address } = req.body as {
+      wholesalerId?: string;
+      message?: string;
+      shareLocation?: boolean;
+      latitude?: number;
+      longitude?: number;
+      address?: string;
+    };
+    const db = loadDb();
+    const wholesaler = db.users.find((u) => u.id === wholesalerId && u.role === 'wholesaler');
+    if (!wholesaler) {
+      res.status(404).json({ error: 'Registered wholesaler not found.' });
+      return;
+    }
+
+    const reqRecord = {
+      id: `wr-${crypto.randomUUID().slice(0, 8)}`,
+      shopkeeperId: user.id,
+      shopkeeperName: user.name,
+      shopkeeperBusiness: user.businessName,
+      shopkeeperPhone: user.phone,
+      shopkeeperEmail: user.email,
+      shopkeeperCategory: user.subCategory,
+      shopkeeperLat: shareLocation ? (latitude ?? user.latitude) : undefined,
+      shopkeeperLng: shareLocation ? (longitude ?? user.longitude) : undefined,
+      shopkeeperAddress: shareLocation ? (address ?? user.address) : undefined,
+      wholesalerId: wholesaler.id,
+      wholesalerBusiness: wholesaler.businessName,
+      message: message?.trim() || 'Interested in bulk stock pricing & delivery.',
+      status: 'pending' as const,
+      createdAt: new Date().toISOString(),
+    };
+    db.wholesalerRequests.unshift(reqRecord);
+    saveDb();
+    res.status(201).json({ request: reqRecord });
+  });
+
+  app.get('/api/wholesalers/requests', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const db = loadDb();
+    const requests =
+      user.role === 'wholesaler'
+        ? db.wholesalerRequests.filter((r) => r.wholesalerId === user.id)
+        : db.wholesalerRequests.filter((r) => r.shopkeeperId === user.id);
+    res.json({ requests });
+  });
+
+  app.patch('/api/wholesalers/requests/:id', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const db = loadDb();
+    const record = db.wholesalerRequests.find(
+      (r) => r.id === req.params.id && r.wholesalerId === user.id,
+    );
+    if (!record) {
+      res.status(404).json({ error: 'Request not found' });
+      return;
+    }
+    const { status } = req.body as { status?: 'pending' | 'accepted' | 'completed' };
+    if (status) record.status = status;
+    saveDb();
+    res.json({ request: record });
   });
 
   // Serve built frontend in production
