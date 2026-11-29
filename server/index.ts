@@ -436,12 +436,18 @@ export function createApp() {
 
     const db = loadDb();
     const userSops = db.sops.filter((s) => s.userId === user.id);
+    const userInventory = db.inventory.filter((i) => i.userId === user.id);
+    const userKhata = db.khata.filter((k) => k.userId === user.id);
     const result = await parseVoiceCommand(transcript, {
       role: user.role,
       subCategory: user.subCategory,
       language: user.language,
       mode: mode ?? 'workspace',
       sops: userSops,
+      userName: user.name,
+      businessName: user.businessName,
+      inventory: userInventory,
+      khata: userKhata,
     });
 
     res.json(result);

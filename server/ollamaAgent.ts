@@ -1,4 +1,6 @@
 import type {
+  InventoryItem,
+  KhataEntry,
   ModuleId,
   StaffSop,
   SupportedLanguage,
@@ -36,6 +38,10 @@ export async function getOllamaStatus(): Promise<OllamaStatus> {
       activeModel = PREFERRED_MODEL;
     } else if (models.find((m) => m.startsWith('vaaniflow'))) {
       activeModel = models.find((m) => m.startsWith('vaaniflow')) ?? null;
+    } else if (models.find((m) => m.startsWith('qwen'))) {
+      activeModel = models.find((m) => m.startsWith('qwen')) ?? null;
+    } else if (models.find((m) => m.startsWith('mistral'))) {
+      activeModel = models.find((m) => m.startsWith('mistral')) ?? null;
     } else if (models.find((m) => m.startsWith('llama3'))) {
       activeModel = models.find((m) => m.startsWith('llama3')) ?? null;
     } else if (models.length > 0) {
@@ -54,6 +60,10 @@ export interface VoiceParseContext {
   language: SupportedLanguage;
   mode?: 'workspace' | 'onboarding' | 'staff_learn';
   sops?: StaffSop[];
+  userName?: string;
+  businessName?: string;
+  inventory?: InventoryItem[];
+  khata?: KhataEntry[];
 }
 
 export async function parseVoiceCommand(
@@ -101,20 +111,47 @@ async function queryOllama(
           .join('\n')
       : 'No direct packaged catalog match.';
 
+  const firstName = context.userName ? context.userName.split(' ')[0] : 'Partner';
+  const inventoryContext =
+    context.inventory && context.inventory.length > 0
+      ? context.inventory
+          .slice(0, 15)
+          .map((i) => `- ${i.name}: ${i.stock} ${i.unit}, Sell ₹${i.sellPrice}`)
+          .join('\n')
+      : 'No inventory items added yet.';
+
+  const pendingUdhaar = (context.khata ?? [])
+    .filter((k) => k.type === 'udhaar')
+    .reduce((sum, k) => sum + Math.max(0, k.totalAmount - (k.paidAmount ?? 0)), 0);
+  const totalSales = (context.khata ?? [])
+    .filter((k) => k.type === 'sale')
+    .reduce((sum, k) => sum + k.totalAmount, 0);
+
   const systemPrompt = `You are Vaani Flow's Core Multilingual Voice Agent for Indian small businesses and field workers.
-User role: ${context.role}, Trade: ${context.subCategory}, Preferred language: ${context.language}, Mode: ${context.mode ?? 'workspace'}.
-Matched Indian Grocery Catalog Items (use these real Price_INR values if user omits price):
+Address the owner respectfully by name ("${firstName} ji") when answering questions.
+Owner: ${context.userName || 'Business Owner'}, Business: ${context.businessName || 'Shop'}, Role: ${context.role}, Trade: ${context.subCategory}, Language: ${context.language}, Mode: ${context.mode ?? 'workspace'}.
+Live Business Snapshot:
+- Total Sales Recorded: ₹${totalSales}, Pending Udhaar: ₹${pendingUdhaar}
+- Current Inventory:
+${inventoryContext}
+Matched Indian Grocery Catalog Items (use Price_INR ONLY if user did not state a price):
 ${catalogContext}
-Saved SOPs for Staff Learning:
+Saved SOPs:
 ${sopContext}
 
-Return ONLY valid JSON with this exact shape:
+STRICT RULES (NEVER VIOLATE):
+1. NEVER invent, guess, or hallucinate item names, quantities, prices, or customer names that were NOT spoken by the user.
+2. Understand BOTH "qty unit item price" (e.g. "2 kilo aata 80 rupaye") AND "price rupay ka item" (e.g. "90 rupay ka atta aur 80 rupay ka jeera rameshwar ke naam pe" -> Atta ₹90, Jeera ₹80, customerName: "Rameshwar", totalAmount: 170).
+3. Always calculate totalAmount as the exact sum of all item amounts.
+4. If user says "X ke naam pe" / "X ke udhaar" / "X ke khate", set customerName = "X". Use intent "udhaar" if udhaar/khate/credit/baaki/naam pe is mentioned, else "bill".
+5. If user asks a question about stock, udhaar, sales, or how-to, set intent "staff_learn" and answer directly using the Live Business Snapshot and SOPs, addressing ${firstName} ji.
+6. Return ONLY valid JSON with this exact shape:
 {
-  "intent": "bill" | "udhaar" | "calculate" | "inventory_add" | "inventory_update" | "site_material" | "field_invoice" | "staff_learn" | "onboarding_profile",
-  "englishSummary": "concise English summary",
-  "confidence": 0.92,
+  "intent": "bill" | "udhaar" | "calculate" | "inventory_add" | "inventory_update" | "site_material" | "field_invoice" | "staff_learn" | "onboarding_profile" | "navigate" | "set_language" | "download_pdf",
+  "englishSummary": "concise summary",
+  "confidence": 0.95,
   "data": {
-    "items": [{"name": "English item name", "qty": 1, "unit": "kg|pcs|unit", "rate": 0, "amount": 0}],
+    "items": [{"name": "Item name", "qty": 1, "unit": "kg|pcs|unit", "rate": 0, "amount": 0}],
     "customerName": "optional string",
     "isUdhaar": false,
     "totalAmount": 0,
@@ -125,8 +162,9 @@ Return ONLY valid JSON with this exact shape:
     "materialStatus": "needed" | "to_order" | "done",
     "dueDate": "optional YYYY-MM-DD or Tomorrow",
     "laborCharge": 0,
-    "answer": "step-by-step guidance if staff_learn",
-    "onboarding": {"role": "shopkeeper|wholesaler|field_worker", "staffType": "owner|staff", "subCategory": "string", "language": "Hinglish|Hindi|English|Marathi|Tamil|Telugu|Bengali|Gujarati"}
+    "answer": "direct personalized answer if staff_learn",
+    "route": "optional route if navigate",
+    "onboarding": {"role": "shopkeeper|wholesaler|field_worker", "staffType": "owner|staff", "subCategory": "string", "language": "Hinglish|Hindi|English|Marathi|Tamil|Telugu|Bengali|Gujarati|Punjabi|Kannada"}
   }
 }`;
 
@@ -141,6 +179,11 @@ Return ONLY valid JSON with this exact shape:
       model,
       stream: false,
       format: 'json',
+      options: {
+        temperature: 0.05,
+        top_p: 0.85,
+        num_predict: 450,
+      },
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: transcript },
@@ -157,6 +200,25 @@ Return ONLY valid JSON with this exact shape:
   const parsed = JSON.parse(rawContent) as Partial<VoiceParseResult>;
   if (!parsed.intent) return null;
 
+  const data = parsed.data || {};
+  // Anti-hallucination guard: verify bill/udhaar items actually appear in transcript
+  if ((parsed.intent === 'bill' || parsed.intent === 'udhaar') && Array.isArray(data.items)) {
+    const lowerT = transcript.toLowerCase();
+    const validItems = data.items.filter((item) => {
+      if (!item?.name) return false;
+      const tokens = item.name.toLowerCase().replace(/[()]/g, ' ').split(/\s+/).filter((w) => w.length >= 3);
+      return tokens.some((tok) => lowerT.includes(tok) || (tok === 'wheat' && /aata|atta/.test(lowerT)) || (tok === 'cumin' && /jeera/.test(lowerT)) || (tok === 'sugar' && /cheeni/.test(lowerT)) || (tok === 'rice' && /chawal/.test(lowerT)));
+    });
+    if (data.items.length > 0 && validItems.length === 0) {
+      return null; // Reject hallucinated items and fall back to deterministic parser
+    }
+    if (validItems.length > 0) {
+      data.items = validItems;
+      const sum = validItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+      if (sum > 0) data.totalAmount = Math.round(sum * 100) / 100;
+    }
+  }
+
   return {
     intent: parsed.intent as VoiceIntentType,
     engine: 'ollama',
@@ -164,7 +226,7 @@ Return ONLY valid JSON with this exact shape:
     transcript,
     englishSummary: parsed.englishSummary || transcript,
     confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0.9,
-    data: parsed.data || {},
+    data,
   };
 }
 
@@ -230,12 +292,20 @@ function parseMathCommand(
 
 const HINDI_ENGLISH_DICT: Record<string, string> = {
   aata: 'Wheat Flour (Atta)',
+  atta: 'Wheat Flour (Atta)',
   chawal: 'Rice',
   cheeni: 'Sugar',
   jeera: 'Cumin Seeds (Jeera)',
   tel: 'Cooking Oil',
   daal: 'Lentils (Dal)',
+  dal: 'Lentils (Dal)',
   namak: 'Salt',
+  haldi: 'Turmeric (Haldi)',
+  mirch: 'Chilli Powder',
+  besan: 'Gram Flour (Besan)',
+  maida: 'Refined Flour (Maida)',
+  suji: 'Semolina (Suji)',
+  poha: 'Flattened Rice (Poha)',
   chai: 'Tea Powder',
   doodh: 'Milk',
   gas: 'AC Gas Refill',
@@ -292,7 +362,10 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     };
   }
 
-  if (/\b(open|kholo|jao|dikhao|show|go to)\b/i.test(lower)) {
+  if (
+    /\b(open|kholo|jao|dikhao|show|go to)\b/i.test(lower) &&
+    !/\d+\s*(?:rupay|rupya|rupaye|rs|kilo|kg|gm|g|packet)/i.test(lower)
+  ) {
     let route = '';
     if (/khatabook|khata/i.test(lower)) route = '/khatabook';
     else if (/billing|bill page|calculator/i.test(lower)) route = '/billing';
@@ -353,7 +426,60 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     };
   }
 
-  // 2. Staff learning / SOP question
+  // 2. Staff learning / Personalized Business Query / SOP question
+  const firstName = context.userName ? context.userName.split(' ')[0] : 'Partner';
+  const isGreeting = /^(hey|hi|hello|namaste|namaskar)\b/i.test(lower.trim()) && lower.trim().split(/\s+/).length <= 5;
+  const isBusinessQuery =
+    /\b(udhaar|sale|sales|profit|stock|inventory|baaki|kitna|batao|how much)\b/i.test(lower) &&
+    !/\b(naam|daal do|add kar|bill bana|rupay|rupaye)\b/i.test(lower) &&
+    /\?|kitna|kitni|kya|batao|check|how/i.test(lower);
+
+  if (isGreeting) {
+    return {
+      intent: 'staff_learn',
+      engine: 'fallback',
+      transcript,
+      englishSummary: `Namaste ${firstName} ji!`,
+      confidence: 0.95,
+      data: {
+        answer: `Namaste ${firstName} ji! Main ${context.businessName || 'aapke business'} ke liye ready hoon. Aap bill banane, udhaar likhne, stock check karne ya hisab ke liye bol sakte hain.`,
+      },
+    };
+  }
+
+  if (isBusinessQuery) {
+    const khata = context.khata ?? [];
+    const inv = context.inventory ?? [];
+    const pendingUdhaar = khata
+      .filter((k) => k.type === 'udhaar')
+      .reduce((s, k) => s + Math.max(0, k.totalAmount - (k.paidAmount ?? 0)), 0);
+    const totalSales = khata.filter((k) => k.type === 'sale').reduce((s, k) => s + k.totalAmount, 0);
+
+    let answer = `${firstName} ji, ${context.businessName || 'aapki dukaan'} mein abhi total sales ₹${totalSales} aur pending udhaar ₹${pendingUdhaar} hai.`;
+    const matchedInv = inv.find((item) =>
+      lower.split(/\s+/).some((w) => w.length > 2 && item.name.toLowerCase().includes(w)),
+    );
+    if (matchedInv) {
+      answer = `${firstName} ji, ${matchedInv.name} ka current stock ${matchedInv.stock} ${matchedInv.unit} hai (Sell price ₹${matchedInv.sellPrice}/${matchedInv.unit}).`;
+    } else if (/udhaar|baaki/i.test(lower)) {
+      const topDebtors = khata
+        .filter((k) => k.type === 'udhaar' && k.totalAmount - (k.paidAmount ?? 0) > 0)
+        .slice(0, 3)
+        .map((k) => `${k.customerName}: ₹${k.totalAmount - (k.paidAmount ?? 0)}`)
+        .join(', ');
+      answer = `${firstName} ji, total pending udhaar ₹${pendingUdhaar} hai.${topDebtors ? ` Top baaki: ${topDebtors}.` : ''}`;
+    }
+
+    return {
+      intent: 'staff_learn',
+      engine: 'fallback',
+      transcript,
+      englishSummary: answer,
+      confidence: 0.92,
+      data: { answer },
+    };
+  }
+
   if (
     context.mode === 'staff_learn' ||
     /kaise|how to|safety|steps|sikhao|naya staff|rule|standard rate/i.test(lower)
@@ -362,10 +488,10 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
       lower.split(/\s+/).some((w) => w.length > 3 && (s.title.toLowerCase().includes(w) || s.content.toLowerCase().includes(w))),
     );
     const answer = matchingSop
-      ? `${matchingSop.title}: ${matchingSop.content}`
+      ? `${firstName} ji, ${matchingSop.title}: ${matchingSop.content}`
       : context.role === 'field_worker'
-        ? 'Step 1: Turn off main power supply before inspection. Step 2: Log required materials by site name. Step 3: Speak parts & service charge at the end to generate the English PDF invoice.'
-        : 'Step 1: Tap the mic and speak items + quantities in Hinglish. Step 2: Mention customer name if it is udhaar. Step 3: Confirm the card to auto-update stock and Khatabook.';
+        ? `${firstName} ji — Step 1: Turn off main power supply before inspection. Step 2: Log required materials by site name. Step 3: Speak parts & service charge at the end to generate the English PDF invoice.`
+        : `${firstName} ji — Step 1: Tap the mic and speak items + prices/quantities in Hinglish. Step 2: Mention customer name (e.g. "Rameshwar ke naam pe"). Step 3: Confirm to auto-update stock and Khatabook.`;
 
     return {
       intent: 'staff_learn',
@@ -468,27 +594,87 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   }
 
   // 7. Shopkeeper / Wholesaler Rush-Hour Billing & Udhaar
-  const isUdhaar = /udhaar|khate|credit|baaki/i.test(lower);
-  const custMatch = transcript.match(/([A-Za-z]+)\s+(?:ke|ka|ki)\s+(?:udhaar|khate)/i);
-  const customerName = custMatch ? custMatch[1] : isUdhaar ? 'Regular Customer' : undefined;
+  const normalizedTranscript = transcript
+    .replace(/\baue\b/gi, 'aur')
+    .replace(/₹/g, ' rupay ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const normLower = normalizedTranscript.toLowerCase();
 
-  const itemRegex = /(\d+)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)?\s*([a-zA-Z&\s]{2,25}?)(?:\s+(\d+))?(?=,|\band\b|\baur\b|\bke\b|\bka\b|\bki\b|$)/gi;
+  const custMatch = normalizedTranscript.match(
+    /([A-Za-z]+)\s+(?:ke|ka|ki)\s+(?:naam(?:\s+pe)?|udhaar|khate|bill)/i,
+  );
+  const rawCust = custMatch?.[1]?.trim();
+  const customerName = rawCust
+    ? rawCust.charAt(0).toUpperCase() + rawCust.slice(1)
+    : /udhaar|khate|credit|baaki/i.test(normLower)
+      ? 'Regular Customer'
+      : undefined;
+
+  const isUdhaar = /udhaar|khate|credit|baaki|naam\s+pe/i.test(normLower);
+
+  // Strip trailing customer phrase before splitting into item clauses
+  const itemsSection = normalizedTranscript
+    .replace(/,?\s*[A-Za-z]+\s+(?:ke|ka|ki)\s+(?:naam(?:\s+pe)?|udhaar|khate|bill).*$/i, '')
+    .trim();
+
+  const clauses = itemsSection
+    .split(/\s*(?:,|\band\b|\baur\b|&)\s*/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
   const LOOSE_ITEM_WORDS = /\b(jeera|aata|atta|chawal|rice|cheeni|sugar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel)\b/i;
-  const items = [];
-  for (const m of transcript.matchAll(itemRegex)) {
-    const qty = Number(m[1]);
-    const unit = m[2] || 'pcs';
-    const rawName = m[3].trim();
-    if (!rawName || /udhaar|khate|mein|rupaye|rs|plus|into/i.test(rawName)) continue;
+  const items: Array<{
+    name: string;
+    qty: number;
+    unit: string;
+    rate: number;
+    amount: number;
+    gstPercent: number;
+    gstAmount: number;
+    brand?: string;
+    category?: string;
+  }> = [];
+
+  for (const clause of clauses) {
+    // Pattern A (price-first): "90 rupay ka atta", "80 rs ki jeera", "90 ka atta"
+    const priceFirst = clause.match(
+      /^(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?\s*(?:ka|ki|ke)\s+([a-zA-Z0-9&\s]{2,35})$/i,
+    );
+    // Pattern B (qty-first): "2 kilo aata 80 rupaye", "250g jeera 90", "3 packet maggi"
+    const qtyFirst = clause.match(
+      /^(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)?\s*([a-zA-Z&\s]{2,30}?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i,
+    );
+
+    let qty = 1;
+    let unit = 'pcs';
+    let rawName = '';
+    let explicitPrice: number | null = null;
+
+    if (priceFirst) {
+      explicitPrice = Number(priceFirst[1]);
+      rawName = priceFirst[2].trim();
+    } else if (qtyFirst) {
+      qty = Number(qtyFirst[1]);
+      unit = qtyFirst[2] || 'pcs';
+      rawName = qtyFirst[3].trim();
+      if (qtyFirst[4]) explicitPrice = Number(qtyFirst[4]);
+    } else {
+      continue;
+    }
+
+    if (!rawName || /^(udhaar|khate|mein|rupaye?|rs|plus|into)$/i.test(rawName)) continue;
 
     const isLoose = LOOSE_ITEM_WORDS.test(rawName) || /^(kg|kilo|gram|gm|g)$/i.test(unit);
     const catalogHit = !isLoose ? findBestCatalogMatch(rawName) : null;
-    const unitRate = m[4]
-      ? Math.round((Number(m[4]) / qty) * 100) / 100
-      : catalogHit
-        ? catalogHit.priceInr
-        : 0;
-    const explicitAmount = m[4] ? Number(m[4]) : Math.round(unitRate * qty * 100) / 100;
+    const unitRate =
+      explicitPrice !== null
+        ? Math.round((explicitPrice / qty) * 100) / 100
+        : catalogHit
+          ? catalogHit.priceInr
+          : 0;
+    const explicitAmount =
+      explicitPrice !== null ? explicitPrice : Math.round(unitRate * qty * 100) / 100;
     const gstPercent = isLoose ? 0 : (catalogHit?.gstPercent ?? 12);
     const gstAmount = Math.round(((explicitAmount * gstPercent) / 100) * 100) / 100;
 
@@ -505,14 +691,14 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     });
   }
 
-  const fallbackTotal = items.reduce((s, i) => s + i.amount, 0) || 100;
+  const fallbackTotal = Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100;
 
   return {
     intent: isUdhaar ? 'udhaar' : 'bill',
     engine: 'fallback',
     transcript,
     englishSummary: `${isUdhaar ? 'Udhaar' : 'Bill'} of ₹${fallbackTotal}${customerName ? ` for ${customerName}` : ''}`,
-    confidence: 0.88,
+    confidence: items.length > 0 ? 0.92 : 0.6,
     data: {
       items,
       customerName,

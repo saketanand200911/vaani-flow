@@ -67,6 +67,46 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
   assert.equal(catalogBill.data.items?.[0].gstPercent, 18);
   assert.equal(catalogBill.data.items?.[0].gstAmount, 10.8);
 
+  const priceFirstBill = fallbackParse('90 rupay ka atta aue 80 rupay ka jeera rameshwar ke naam pe', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.equal(priceFirstBill.intent, 'udhaar');
+  assert.equal(priceFirstBill.data.customerName, 'Rameshwar');
+  assert.equal(priceFirstBill.data.items?.length, 2);
+  assert.equal(priceFirstBill.data.items?.[0].name, 'Wheat Flour (Atta)');
+  assert.equal(priceFirstBill.data.items?.[0].amount, 90);
+  assert.equal(priceFirstBill.data.items?.[1].name, 'Cumin Seeds (Jeera)');
+  assert.equal(priceFirstBill.data.items?.[1].amount, 80);
+  assert.equal(priceFirstBill.data.totalAmount, 170);
+
+  const personalizedQuery = fallbackParse('Mera kitna udhaar baaki hai?', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+    userName: 'Saket Anand',
+    businessName: 'Saket Kirana',
+    khata: [
+      {
+        id: 'k1',
+        userId: 'u1',
+        type: 'udhaar',
+        customerName: 'Rameshwar',
+        description: 'Atta',
+        items: [],
+        totalAmount: 170,
+        paidAmount: 20,
+        profitAmount: 20,
+        date: '2026-11-30',
+        createdAt: '2026-11-30T00:00:00Z',
+      },
+    ],
+  });
+  assert.equal(personalizedQuery.intent, 'staff_learn');
+  assert.ok(personalizedQuery.data.answer?.includes('Saket ji'));
+  assert.ok(personalizedQuery.data.answer?.includes('150'));
+
   const nav = fallbackParse('Khatabook kholo', {
     role: 'shopkeeper',
     subCategory: 'Kirana / Grocery',

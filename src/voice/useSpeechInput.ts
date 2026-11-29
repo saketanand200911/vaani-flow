@@ -159,12 +159,50 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     }
   }
 
+  function selectNaturalVoice(targetLang: string): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    // Prefer warm, natural Indian/neural voices over robotic defaults
+    const preferredNames = [
+      'Google हिन्दी',
+      'Microsoft Prabhat',
+      'Microsoft Neerja',
+      'Rishi',
+      'Veena',
+      'Lekha',
+      'Google UK English Male',
+      'Daniel',
+    ];
+    for (const name of preferredNames) {
+      const match = voices.find((v) => v.name.includes(name));
+      if (match) return match;
+    }
+
+    const langPrefix = targetLang.split('-')[0].toLowerCase();
+    return (
+      voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase() && !v.localService) ||
+      voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
+      voices[0]
+    );
+  }
+
   function speakText(text: string) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
     window.speechSynthesis.cancel();
+    const targetLang = LOCALE_MAP[language] || 'en-IN';
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = LOCALE_MAP[language] || 'en-IN';
-    utterance.rate = 1.05;
+    const chosenVoice = selectNaturalVoice(targetLang);
+    if (chosenVoice) {
+      utterance.voice = chosenVoice;
+      utterance.lang = chosenVoice.lang || targetLang;
+    } else {
+      utterance.lang = targetLang;
+    }
+    utterance.pitch = 0.96;
+    utterance.rate = 0.98;
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
