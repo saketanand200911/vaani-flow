@@ -13,17 +13,20 @@ import crypto from "node:crypto";
 // server/supabase.ts
 import { createClient } from "@supabase/supabase-js";
 var cachedClient = null;
+function getSupabaseConfig() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key || url.includes("your-project")) return null;
+  return { url, key };
+}
 function isSupabaseEnabled() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
-  return Boolean(url && key && !url.includes("your-project"));
+  return Boolean(getSupabaseConfig());
 }
 function getSupabaseClient() {
-  if (!isSupabaseEnabled()) return null;
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
   if (!cachedClient) {
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
-    cachedClient = createClient(url, key, {
+    cachedClient = createClient(cfg.url, cfg.key, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
   }
