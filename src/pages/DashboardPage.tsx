@@ -270,8 +270,8 @@ export default function DashboardPage() {
                   </div>
                   <div className="vf-metric-value mt-2 font-extrabold text-[#294B38]">
                     {summary.netProfit >= 0
-                      ? `+₹${summary.netProfit}`
-                      : `-₹${Math.abs(summary.netProfit)}`}
+                      ? `+₹${Math.round(summary.netProfit * 100) / 100}`
+                      : `-₹${Math.round(Math.abs(summary.netProfit) * 100) / 100}`}
                   </div>
                   <div className="mt-1 text-[11px] text-[#668875]">
                     Pending udhaar: ₹{summary.totalUdhaar}

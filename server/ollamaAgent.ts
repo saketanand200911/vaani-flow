@@ -195,6 +195,20 @@ export async function parseVoiceCommand(
   const mathResult = parseMathCommand(cleanTranscript, context);
   if (mathResult) return mathResult;
 
+  // Deterministic billing/udhaar when all spoken items & amounts are cleanly parsed
+  const deterministic = fallbackParse(cleanTranscript, context);
+  if (
+    (deterministic.intent === 'bill' || deterministic.intent === 'udhaar') &&
+    deterministic.data.items &&
+    deterministic.data.items.length > 0 &&
+    deterministic.data.items.every((i) => i.amount > 0)
+  ) {
+    return deterministic;
+  }
+  if (deterministic.intent === 'inventory_add' && deterministic.data.needsMoreInfo) {
+    return deterministic;
+  }
+
   const status = await getOllamaStatus();
 
   if (status.available && status.activeModel) {
@@ -208,7 +222,7 @@ export async function parseVoiceCommand(
     }
   }
 
-  return fallbackParse(cleanTranscript, context);
+  return deterministic;
 }
 
 async function queryOllama(
@@ -344,9 +358,15 @@ STRICT RULES (NEVER VIOLATE):
     }
     if (validItems.length > 0) {
       data.items = validItems;
-      const sum = validItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
-      if (sum > 0) data.totalAmount = Math.round(sum * 100) / 100;
+      const sum = Math.round(validItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0) * 100) / 100;
+      if (sum > 0) data.totalAmount = sum;
     }
+  }
+
+  let summary = parsed.englishSummary || transcript;
+  if ((parsed.intent === 'bill' || parsed.intent === 'udhaar') && typeof data.totalAmount === 'number') {
+    const label = parsed.intent === 'udhaar' || data.isUdhaar ? 'Udhaar' : 'Bill';
+    summary = `${label} of ₹${data.totalAmount}${data.customerName ? ` for ${data.customerName}` : ''}`;
   }
 
   return {
@@ -354,7 +374,7 @@ STRICT RULES (NEVER VIOLATE):
     engine: 'ollama',
     model,
     transcript,
-    englishSummary: parsed.englishSummary || transcript,
+    englishSummary: summary,
     confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0.9,
     data,
   };

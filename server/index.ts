@@ -944,7 +944,7 @@ export function createApp() {
 
     const totalSales = isStaff
       ? 0
-      : filtered.filter((e) => e.type === 'sale').reduce((s, e) => s + e.totalAmount, 0);
+      : Math.round(filtered.filter((e) => e.type === 'sale').reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
     const totalUdhaar = filtered
       .filter((e) => e.type === 'udhaar')
       .reduce(
@@ -954,10 +954,10 @@ export function createApp() {
     const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
     const totalExpenses = isStaff
       ? 0
-      : filtered.filter((e) => e.type === 'expense').reduce((s, e) => s + e.totalAmount, 0);
+      : Math.round(filtered.filter((e) => e.type === 'expense').reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
     const netProfit = isStaff
       ? 0
-      : filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
+      : Math.round((filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses) * 100) / 100;
 
     res.json({
       entries,

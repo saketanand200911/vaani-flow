@@ -953,6 +953,13 @@ async function parseVoiceCommand(transcript, context) {
   if (controlResult) return controlResult;
   const mathResult = parseMathCommand(cleanTranscript, context);
   if (mathResult) return mathResult;
+  const deterministic = fallbackParse(cleanTranscript, context);
+  if ((deterministic.intent === "bill" || deterministic.intent === "udhaar") && deterministic.data.items && deterministic.data.items.length > 0 && deterministic.data.items.every((i) => i.amount > 0)) {
+    return deterministic;
+  }
+  if (deterministic.intent === "inventory_add" && deterministic.data.needsMoreInfo) {
+    return deterministic;
+  }
   const status = await getOllamaStatus();
   if (status.available && status.activeModel) {
     try {
@@ -963,7 +970,7 @@ async function parseVoiceCommand(transcript, context) {
     } catch {
     }
   }
-  return fallbackParse(cleanTranscript, context);
+  return deterministic;
 }
 async function queryOllama(transcript, context, model) {
   const sopContext = context.sops && context.sops.length > 0 ? context.sops.map((s) => `- [${s.category}] ${s.title}: ${s.content}`).join("\n") : "No custom SOPs saved yet.";
@@ -1062,16 +1069,21 @@ STRICT RULES (NEVER VIOLATE):
     }
     if (validItems.length > 0) {
       data.items = validItems;
-      const sum = validItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
-      if (sum > 0) data.totalAmount = Math.round(sum * 100) / 100;
+      const sum = Math.round(validItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0) * 100) / 100;
+      if (sum > 0) data.totalAmount = sum;
     }
+  }
+  let summary = parsed.englishSummary || transcript;
+  if ((parsed.intent === "bill" || parsed.intent === "udhaar") && typeof data.totalAmount === "number") {
+    const label = parsed.intent === "udhaar" || data.isUdhaar ? "Udhaar" : "Bill";
+    summary = `${label} of \u20B9${data.totalAmount}${data.customerName ? ` for ${data.customerName}` : ""}`;
   }
   return {
     intent: parsed.intent,
     engine: "ollama",
     model,
     transcript,
-    englishSummary: parsed.englishSummary || transcript,
+    englishSummary: summary,
     confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.9,
     data
   };
@@ -2231,14 +2243,14 @@ function createApp() {
       profitAmount: 0,
       items: e.items.map((it) => ({ ...it, costAmount: void 0 }))
     })) : filtered;
-    const totalSales = isStaff ? 0 : filtered.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0);
+    const totalSales = isStaff ? 0 : Math.round(filtered.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
     const totalUdhaar = filtered.filter((e) => e.type === "udhaar").reduce(
       (s, e) => s + Math.max(0, Math.round((e.totalAmount - (e.paidAmount ?? 0)) * 100) / 100),
       0
     );
     const roundedTotalUdhaar = Math.round(totalUdhaar * 100) / 100;
-    const totalExpenses = isStaff ? 0 : filtered.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0);
-    const netProfit = isStaff ? 0 : filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
+    const totalExpenses = isStaff ? 0 : Math.round(filtered.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0) * 100) / 100;
+    const netProfit = isStaff ? 0 : Math.round((filtered.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses) * 100) / 100;
     res.json({
       entries,
       summary: { totalSales, totalUdhaar: roundedTotalUdhaar, totalExpenses, netProfit, confidentialHidden: isStaff }
