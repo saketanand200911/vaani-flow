@@ -14,7 +14,7 @@ var DB_FILE = path.join(DATA_DIR, "db.json");
 function hashPassword(password) {
   return crypto.createHash("sha256").update(password).digest("hex");
 }
-var TOKEN_SECRET = process.env.SESSION_SECRET || process.env.GOOGLE_CLIENT_SECRET || "vaani-flow-stateless-token-secret-2026";
+var TOKEN_SECRET = process.env.SESSION_SECRET || "vaani-flow-stateless-token-secret-2026";
 function signSessionToken(user) {
   const safe = sanitizeUser(user);
   const payload = Buffer.from(JSON.stringify(safe), "utf-8").toString("base64url");

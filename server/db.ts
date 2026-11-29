@@ -31,9 +31,12 @@ export function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
+// TOKEN_SECRET: use a fixed env var (SESSION_SECRET) for consistent HMAC across
+// Vercel cold-starts. NEVER use GOOGLE_CLIENT_SECRET as HMAC key — it's a different
+// credential entirely. If SESSION_SECRET is not set we use a stable hardcoded fallback
+// so tokens remain valid across all serverless instances.
 const TOKEN_SECRET =
   process.env.SESSION_SECRET ||
-  process.env.GOOGLE_CLIENT_SECRET ||
   'vaani-flow-stateless-token-secret-2026';
 
 export function signSessionToken(user: StoredUser): string {
