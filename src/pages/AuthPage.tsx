@@ -35,11 +35,14 @@ const GOOGLE_CLIENT_ID =
 export default function AuthPage() {
   const [params] = useSearchParams();
   const initialMode = params.get('mode') === 'register' ? 'register' : 'login';
-  const [tab, setTab] = useState<'login' | 'register'>(initialMode);
+  const [tab, setTab] = useState<'login' | 'register' | 'otp'>(initialMode);
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [staffType, setStaffType] = useState<'owner' | 'staff'>('owner');
   const [phone, setPhone] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpToken, setOtpToken] = useState<string | null>(null);
+  const [otpInfo, setOtpInfo] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -50,7 +53,7 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
-  const { login, register, googleLogin, demoLogin, voiceLang, uiLang } = useAuth();
+  const { login, register, googleLogin, demoLogin, sendPhoneOtp, verifyPhoneOtp, voiceLang, uiLang } = useAuth();
   const t = UI_TEXT[uiLang];
   const { listening, startListening, stopListening, speakText } = useSpeechInput(voiceLang);
   const navigate = useNavigate();
@@ -143,6 +146,26 @@ export default function AuthPage() {
       if (tab === 'login') {
         const user = await login(identifier, password);
         navigate(user.onboarded ? '/dashboard' : '/onboarding');
+      } else if (tab === 'otp') {
+        if (!otpToken) {
+          const res = await sendPhoneOtp(phone);
+          setOtpToken(res.otpToken);
+          setOtpInfo(
+            res.devOtp
+              ? `OTP sent (Demo/Dev code: ${res.devOtp})`
+              : `OTP SMS sent to ${res.phone}. Enter the code below.`,
+          );
+        } else {
+          const user = await verifyPhoneOtp({
+            phone,
+            code: otpCode,
+            otpToken,
+            name: name || undefined,
+            businessName: businessName || undefined,
+            staffType,
+          });
+          navigate(user.onboarded ? '/dashboard' : '/onboarding');
+        }
       } else {
         const user = await register({
           name,
@@ -250,14 +273,14 @@ export default function AuthPage() {
             </span>
           </div>
 
-          <div className="mb-5 grid grid-cols-2 rounded-xl bg-[#EAE0D4]/70 p-1">
+          <div className="mb-5 grid grid-cols-3 rounded-xl bg-[#EAE0D4]/70 p-1">
             <button
               type="button"
               onClick={() => {
                 setTab('login');
                 setError(null);
               }}
-              className={`rounded-lg py-2 text-sm font-semibold transition ${
+              className={`rounded-lg py-2 text-xs font-semibold transition sm:text-sm ${
                 tab === 'login' ? 'bg-white text-[#292820] shadow-sm' : 'text-[#77736B]'
               }`}
             >
@@ -266,10 +289,22 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => {
+                setTab('otp');
+                setError(null);
+              }}
+              className={`rounded-lg py-2 text-xs font-semibold transition sm:text-sm ${
+                tab === 'otp' ? 'bg-white text-[#292820] shadow-sm' : 'text-[#77736B]'
+              }`}
+            >
+              Mobile OTP
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setTab('register');
                 setError(null);
               }}
-              className={`rounded-lg py-2 text-sm font-semibold transition ${
+              className={`rounded-lg py-2 text-xs font-semibold transition sm:text-sm ${
                 tab === 'register' ? 'bg-white text-[#292820] shadow-sm' : 'text-[#77736B]'
               }`}
             >
@@ -366,6 +401,56 @@ export default function AuthPage() {
                   </div>
                 </div>
               </>
+            ) : tab === 'otp' ? (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#292820]">
+                    Mobile Number (10 digits)
+                  </label>
+                  <VoiceInput
+                    type="tel"
+                    required
+                    disabled={Boolean(otpToken)}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    onVoiceValue={(v) => setPhone(v.replace(/\D/g, ''))}
+                    leftIcon={<Phone className="h-4 w-4" />}
+                    placeholder="9876543210"
+                  />
+                </div>
+                {otpInfo && (
+                  <div className="rounded-xl border border-[#DCE9DD] bg-[#F5F1EA] px-3 py-2 text-xs font-semibold text-[#294B38]">
+                    {otpInfo}
+                  </div>
+                )}
+                {otpToken && (
+                  <>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#292820]">Enter OTP Code</label>
+                      <VoiceInput
+                        type="text"
+                        required
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value)}
+                        onVoiceValue={(v) => setOtpCode(v.replace(/\D/g, ''))}
+                        leftIcon={<Lock className="h-4 w-4" />}
+                        placeholder="Enter SMS OTP"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpToken(null);
+                        setOtpCode('');
+                        setOtpInfo(null);
+                      }}
+                      className="text-xs font-semibold text-[#294B38] underline"
+                    >
+                      Change mobile number / Resend OTP
+                    </button>
+                  </>
+                )}
+              </>
             ) : (
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#292820]">
@@ -383,26 +468,36 @@ export default function AuthPage() {
               </div>
             )}
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#292820]">Password</label>
-              <VoiceInput
-                type="password"
-                required
-                minLength={4}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onVoiceValue={(v) => setPassword(v.replace(/\s+/g, ''))}
-                leftIcon={<Lock className="h-4 w-4" />}
-                placeholder="••••••••"
-              />
-            </div>
+            {tab !== 'otp' && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#292820]">Password</label>
+                <VoiceInput
+                  type="password"
+                  required
+                  minLength={4}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onVoiceValue={(v) => setPassword(v.replace(/\s+/g, ''))}
+                  leftIcon={<Lock className="h-4 w-4" />}
+                  placeholder="••••••••"
+                />
+              </div>
+            )}
 
             <button
               type="submit"
               disabled={busy}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#294B38] py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#203D2D] disabled:opacity-60"
             >
-              {busy ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Continue to Voice Setup'}
+              {busy
+                ? 'Please wait...'
+                : tab === 'login'
+                  ? 'Sign In'
+                  : tab === 'otp'
+                    ? otpToken
+                      ? 'Verify OTP & Continue'
+                      : 'Send OTP on SMS'
+                    : 'Continue to Voice Setup'}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>

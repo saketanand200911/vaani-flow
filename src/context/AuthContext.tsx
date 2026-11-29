@@ -25,6 +25,15 @@ interface AuthContextValue {
   }) => Promise<UserProfile>;
   googleLogin: (credential: string) => Promise<UserProfile>;
   demoLogin: (role: UserRole) => Promise<UserProfile>;
+  sendPhoneOtp: (phone: string) => Promise<{ otpToken: string; phone: string; delivery: string; devOtp?: string }>;
+  verifyPhoneOtp: (payload: {
+    phone: string;
+    code: string;
+    otpToken: string;
+    name?: string;
+    businessName?: string;
+    staffType?: 'owner' | 'staff';
+  }) => Promise<UserProfile>;
   updateUser: (user: UserProfile) => void;
   logout: () => void;
 }
@@ -140,6 +149,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }
 
+  async function sendPhoneOtp(phone: string) {
+    return apiFetch<{ otpToken: string; phone: string; delivery: string; devOtp?: string }>(
+      '/api/auth/otp/send',
+      {
+        method: 'POST',
+        body: JSON.stringify({ phone }),
+      },
+    );
+  }
+
+  async function verifyPhoneOtp(payload: {
+    phone: string;
+    code: string;
+    otpToken: string;
+    name?: string;
+    businessName?: string;
+    staffType?: 'owner' | 'staff';
+  }) {
+    const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
   function logout() {
     void apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setToken(null);
@@ -161,6 +197,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         googleLogin,
         demoLogin,
+        sendPhoneOtp,
+        verifyPhoneOtp,
         updateUser: setUser,
         logout,
       }}

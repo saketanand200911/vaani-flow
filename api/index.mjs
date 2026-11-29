@@ -1,6 +1,6 @@
 // server/index.ts
 import express from "express";
-import crypto2 from "node:crypto";
+import crypto3 from "node:crypto";
 import path3 from "node:path";
 import fs3 from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -670,6 +670,100 @@ async function sendWelcomeEmail(payload) {
     `[mailer] Welcome email skipped (no RESEND_API_KEY or SMTP_* configured). Would send to ${payload.to} -> ${payload.appUrl.replace(/\/+$/, "")}/onboarding`
   );
   return { sent: false, error: "Email provider not configured" };
+}
+
+// server/otp.ts
+import crypto2 from "node:crypto";
+var OTP_SECRET = process.env.SESSION_SECRET || "vaani-flow-stateless-token-secret-2026";
+var RAPIDAPI_HOST = "sms-verify3.p.rapidapi.com";
+function normalizeIndianPhone(raw) {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
+  if (raw.trim().startsWith("+")) return `+${digits}`;
+  return `+${digits}`;
+}
+function extractLocalTenDigits(raw) {
+  const digits = raw.replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+function signOtpChallenge(phone, code) {
+  const payloadObj = {
+    phone: extractLocalTenDigits(phone),
+    codeHash: crypto2.createHash("sha256").update(code.trim()).digest("hex"),
+    exp: Date.now() + 10 * 60 * 1e3
+    // 10 minutes
+  };
+  const payload = Buffer.from(JSON.stringify(payloadObj), "utf-8").toString("base64url");
+  const sig = crypto2.createHmac("sha256", OTP_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+function verifyOtpChallenge(otpToken, phone, enteredCode) {
+  const parts = otpToken.split(".");
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  const expectedSig = crypto2.createHmac("sha256", OTP_SECRET).update(payload).digest("base64url");
+  if (sig.length !== expectedSig.length) return false;
+  if (!crypto2.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
+    if (Date.now() > parsed.exp) return false;
+    if (parsed.phone !== extractLocalTenDigits(phone)) return false;
+    const enteredHash = crypto2.createHash("sha256").update(enteredCode.trim()).digest("hex");
+    return crypto2.timingSafeEqual(Buffer.from(parsed.codeHash), Buffer.from(enteredHash));
+  } catch {
+    return false;
+  }
+}
+async function sendSmsOtp(rawPhone) {
+  const phone = normalizeIndianPhone(rawPhone);
+  const localDigits = extractLocalTenDigits(rawPhone);
+  if (localDigits.length < 10) {
+    return { ok: false, phone, delivery: "dev_fallback", error: "Enter a valid 10-digit mobile number." };
+  }
+  const rapidKey = process.env.RAPIDAPI_SMS_KEY;
+  if (rapidKey && !rapidKey.startsWith("your-")) {
+    try {
+      const res = await fetch(`https://${RAPIDAPI_HOST}/send-numeric-verify`, {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+          "x-rapidapi-host": RAPIDAPI_HOST,
+          "x-rapidapi-key": rapidKey
+        },
+        body: JSON.stringify({ target: phone })
+      });
+      const data = await res.json().catch(() => ({}));
+      const sentCode = data.verify_code ?? data.code ?? data.otp;
+      if (res.ok && sentCode !== void 0 && sentCode !== null) {
+        const otpToken2 = signOtpChallenge(phone, String(sentCode));
+        return { ok: true, otpToken: otpToken2, phone, delivery: "sms" };
+      }
+      return {
+        ok: false,
+        phone,
+        delivery: "sms",
+        error: data.message || data.error || `SMS provider error (${res.status})`
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        phone,
+        delivery: "sms",
+        error: err.message || "Failed to reach SMS OTP provider."
+      };
+    }
+  }
+  const fallbackCode = String(crypto2.randomInt(1e5, 999999));
+  const otpToken = signOtpChallenge(phone, fallbackCode);
+  return {
+    ok: true,
+    otpToken,
+    phone,
+    delivery: "dev_fallback",
+    devOtp: fallbackCode
+  };
 }
 
 // server/index.ts
@@ -1494,7 +1588,7 @@ function createApp() {
     if (!existing) {
       existing = {
         ...tokenUser,
-        passwordHash: hashPassword(crypto2.randomUUID())
+        passwordHash: hashPassword(crypto3.randomUUID())
       };
       db.users.push(existing);
     }
@@ -1535,7 +1629,7 @@ function createApp() {
     const cleanBiz = businessName?.trim() || "My Vaani Business";
     const matchedOwner = staffType === "staff" ? findBusinessOwner(db, cleanBiz) : void 0;
     const newUser = {
-      id: `usr-${crypto2.randomUUID().slice(0, 8)}`,
+      id: `usr-${crypto3.randomUUID().slice(0, 8)}`,
       name: name?.trim() || "Business Owner",
       phone: phone?.trim() || void 0,
       email: email?.trim() || void 0,
@@ -1586,6 +1680,64 @@ function createApp() {
     saveDb();
     res.json({ token, user: sanitizeUser(user) });
   });
+  app2.post("/api/auth/otp/send", async (req, res) => {
+    const { phone } = req.body || {};
+    if (!phone || !phone.trim()) {
+      res.status(400).json({ error: "Mobile number is required." });
+      return;
+    }
+    const result = await sendSmsOtp(phone);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || "Could not send OTP." });
+      return;
+    }
+    res.json({
+      ok: true,
+      otpToken: result.otpToken,
+      phone: result.phone,
+      delivery: result.delivery,
+      ...result.devOtp ? { devOtp: result.devOtp } : {}
+    });
+  });
+  app2.post("/api/auth/otp/verify", (req, res) => {
+    const { phone, code, otpToken, name, businessName, staffType } = req.body || {};
+    if (!phone || !code || !otpToken) {
+      res.status(400).json({ error: "Phone, OTP code, and verification token are required." });
+      return;
+    }
+    if (!verifyOtpChallenge(otpToken, phone, code)) {
+      res.status(401).json({ error: "Invalid or expired OTP code." });
+      return;
+    }
+    const db = loadDb();
+    const tenDigits = extractLocalTenDigits(phone);
+    let user = db.users.find((u) => u.phone && extractLocalTenDigits(u.phone) === tenDigits);
+    if (!user) {
+      const cleanBiz = businessName?.trim() || "My Vaani Business";
+      const matchedOwner = staffType === "staff" ? findBusinessOwner(db, cleanBiz) : void 0;
+      user = {
+        id: `usr-${crypto3.randomUUID().slice(0, 8)}`,
+        name: name?.trim() || `User ${tenDigits.slice(-4)}`,
+        phone: tenDigits,
+        passwordHash: hashPassword(crypto3.randomUUID()),
+        businessName: matchedOwner?.businessName || cleanBiz,
+        role: matchedOwner?.role || "shopkeeper",
+        staffType: staffType === "staff" ? "staff" : "owner",
+        ownerId: matchedOwner?.id,
+        subCategory: matchedOwner?.subCategory || "Kirana / Grocery",
+        modules: matchedOwner?.modules || TRADE_PRESETS.shopkeeper.defaultModules,
+        language: matchedOwner?.language || "Hinglish",
+        onboarded: Boolean(matchedOwner),
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      db.users.push(user);
+    }
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
+    saveDb();
+    res.json({ token, user: sanitizeUser(user) });
+  });
   app2.get("/api/auth/google/config", (_req, res) => {
     res.json({
       clientId: process.env.GOOGLE_CLIENT_ID || "601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com"
@@ -1623,10 +1775,10 @@ function createApp() {
       const isNewUser = !user;
       if (!user) {
         user = {
-          id: `usr-${crypto2.randomUUID().slice(0, 8)}`,
+          id: `usr-${crypto3.randomUUID().slice(0, 8)}`,
           name: payload.name || payload.email.split("@")[0],
           email: payload.email,
-          passwordHash: hashPassword(crypto2.randomUUID()),
+          passwordHash: hashPassword(crypto3.randomUUID()),
           businessName: `${payload.name || "My"} Business`,
           role: "shopkeeper",
           staffType: "owner",
@@ -1812,7 +1964,7 @@ function createApp() {
         items.reduce((s, i) => s + (i.gstAmount ?? Math.round(i.amount * (i.gstPercent ?? 12) / 100 * 100) / 100), 0) * 100
       ) / 100;
       const entry = {
-        id: `kh-${crypto2.randomUUID().slice(0, 8)}`,
+        id: `kh-${crypto3.randomUUID().slice(0, 8)}`,
         userId: ownerId,
         type: parsed.intent === "udhaar" || parsed.data.isUdhaar ? "udhaar" : "sale",
         customerName: parsed.data.customerName || (parsed.intent === "udhaar" ? "Credit Customer" : "Walk-in"),
@@ -1843,7 +1995,7 @@ function createApp() {
         return;
       }
       const created = {
-        id: `inv-${crypto2.randomUUID().slice(0, 8)}`,
+        id: `inv-${crypto3.randomUUID().slice(0, 8)}`,
         userId: ownerId,
         name: incoming.name,
         stock: incoming.qty,
@@ -1862,7 +2014,7 @@ function createApp() {
       const siteName = parsed.data.siteName || "Main Site";
       const items = parsed.data.items ?? [];
       const created = items.map((item) => ({
-        id: `sm-${crypto2.randomUUID().slice(0, 8)}`,
+        id: `sm-${crypto3.randomUUID().slice(0, 8)}`,
         userId: user.id,
         siteName,
         itemName: item.name,
@@ -1879,7 +2031,7 @@ function createApp() {
     }
     if (parsed.intent === "field_invoice") {
       const invoice = {
-        id: `fv-${crypto2.randomUUID().slice(0, 8)}`,
+        id: `fv-${crypto3.randomUUID().slice(0, 8)}`,
         userId: user.id,
         invoiceNumber: `VF-${1001 + db.invoices.length}`,
         customerName: parsed.data.customerName || "Customer",
@@ -1994,7 +2146,7 @@ function createApp() {
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
     const item = {
-      id: `inv-${crypto2.randomUUID().slice(0, 8)}`,
+      id: `inv-${crypto3.randomUUID().slice(0, 8)}`,
       userId: ownerId,
       name,
       stock: Number(stock) || 0,
@@ -2073,7 +2225,7 @@ function createApp() {
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
     const entry = {
-      id: `kh-${crypto2.randomUUID().slice(0, 8)}`,
+      id: `kh-${crypto3.randomUUID().slice(0, 8)}`,
       userId: ownerId,
       type: type || "sale",
       customerName: customerName || "Walk-in",
@@ -2160,7 +2312,7 @@ function createApp() {
     const db = loadDb();
     const ownerId = getEffectiveBusinessOwnerId(db, user);
     const sop = {
-      id: `sop-${crypto2.randomUUID().slice(0, 8)}`,
+      id: `sop-${crypto3.randomUUID().slice(0, 8)}`,
       userId: ownerId,
       title: title || "New SOP",
       category: category || "General",

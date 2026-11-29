@@ -316,6 +316,33 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     });
     const afterLogout = (await afterLogoutRes.json()) as { authenticated: boolean };
     assert.equal(afterLogout.authenticated, false);
+
+    // 8. Mobile SMS OTP send & verify flow
+    const otpSendRes = await fetch(`${baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9811122233' }),
+    });
+    const otpSendData = (await otpSendRes.json()) as { ok: boolean; otpToken?: string; devOtp?: string };
+    assert.equal(otpSendRes.status, 200);
+    assert.equal(otpSendData.ok, true);
+    assert.ok(otpSendData.otpToken);
+    if (otpSendData.devOtp) {
+      const otpVerifyRes = await fetch(`${baseUrl}/api/auth/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: '9811122233',
+          code: otpSendData.devOtp,
+          otpToken: otpSendData.otpToken,
+          name: 'OTP Test User',
+        }),
+      });
+      const otpVerifyData = (await otpVerifyRes.json()) as { token?: string; user?: { phone?: string } };
+      assert.equal(otpVerifyRes.status, 200);
+      assert.ok(otpVerifyData.token);
+      assert.equal(otpVerifyData.user?.phone, '9811122233');
+    }
   } finally {
     server.close();
   }

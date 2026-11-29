@@ -22,6 +22,7 @@ import {
   isSupabaseEnabled,
 } from './supabase.ts';
 import { sendWelcomeEmail } from './mailer.ts';
+import { extractLocalTenDigits, sendSmsOtp, verifyOtpChallenge } from './otp.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getOllamaStatus, parseVoiceCommand } from './ollamaAgent.ts';
@@ -270,6 +271,80 @@ export function createApp() {
     if (!user || user.passwordHash !== hashPassword(password)) {
       res.status(401).json({ error: 'Invalid credentials.' });
       return;
+    }
+
+    const token = signSessionToken(user);
+    db.sessions[token] = user.id;
+    recordIpSession(req, db, user, token);
+    saveDb();
+    res.json({ token, user: sanitizeUser(user) });
+  });
+
+  // Auth: Send Mobile SMS OTP
+  app.post('/api/auth/otp/send', async (req, res) => {
+    const { phone } = (req.body || {}) as { phone?: string };
+    if (!phone || !phone.trim()) {
+      res.status(400).json({ error: 'Mobile number is required.' });
+      return;
+    }
+    const result = await sendSmsOtp(phone);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || 'Could not send OTP.' });
+      return;
+    }
+    res.json({
+      ok: true,
+      otpToken: result.otpToken,
+      phone: result.phone,
+      delivery: result.delivery,
+      ...(result.devOtp ? { devOtp: result.devOtp } : {}),
+    });
+  });
+
+  // Auth: Verify Mobile SMS OTP & Login/Register
+  app.post('/api/auth/otp/verify', (req, res) => {
+    const { phone, code, otpToken, name, businessName, staffType } = (req.body || {}) as {
+      phone?: string;
+      code?: string;
+      otpToken?: string;
+      name?: string;
+      businessName?: string;
+      staffType?: 'owner' | 'staff';
+    };
+
+    if (!phone || !code || !otpToken) {
+      res.status(400).json({ error: 'Phone, OTP code, and verification token are required.' });
+      return;
+    }
+
+    if (!verifyOtpChallenge(otpToken, phone, code)) {
+      res.status(401).json({ error: 'Invalid or expired OTP code.' });
+      return;
+    }
+
+    const db = loadDb();
+    const tenDigits = extractLocalTenDigits(phone);
+    let user = db.users.find((u) => u.phone && extractLocalTenDigits(u.phone) === tenDigits);
+
+    if (!user) {
+      const cleanBiz = businessName?.trim() || 'My Vaani Business';
+      const matchedOwner = staffType === 'staff' ? findBusinessOwner(db, cleanBiz) : undefined;
+      user = {
+        id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+        name: name?.trim() || `User ${tenDigits.slice(-4)}`,
+        phone: tenDigits,
+        passwordHash: hashPassword(crypto.randomUUID()),
+        businessName: matchedOwner?.businessName || cleanBiz,
+        role: matchedOwner?.role || 'shopkeeper',
+        staffType: staffType === 'staff' ? 'staff' : 'owner',
+        ownerId: matchedOwner?.id,
+        subCategory: matchedOwner?.subCategory || 'Kirana / Grocery',
+        modules: matchedOwner?.modules || TRADE_PRESETS.shopkeeper.defaultModules,
+        language: matchedOwner?.language || 'Hinglish',
+        onboarded: Boolean(matchedOwner),
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(user);
     }
 
     const token = signSessionToken(user);
