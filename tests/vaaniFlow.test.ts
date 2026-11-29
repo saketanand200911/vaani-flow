@@ -67,6 +67,16 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
   assert.equal(catalogBill.data.items?.[0].gstPercent, 18);
   assert.equal(catalogBill.data.items?.[0].gstAmount, 10.8);
 
+  const maggiForSharma = fallbackParse('1 maggi sharma ji ke liye', {
+    role: 'shopkeeper',
+    subCategory: 'Kirana / Grocery',
+    language: 'Hinglish',
+  });
+  assert.equal(maggiForSharma.intent, 'bill');
+  assert.equal(maggiForSharma.data.customerName, 'Sharma ji');
+  assert.ok(!maggiForSharma.data.items?.[0].name.toLowerCase().includes('jimjam'));
+  assert.ok(maggiForSharma.data.items?.[0].name.toLowerCase().includes('maggi'));
+
   const priceFirstBill = fallbackParse('90 rupay ka atta aue 80 rupay ka jeera rameshwar ke naam pe', {
     role: 'shopkeeper',
     subCategory: 'Kirana / Grocery',

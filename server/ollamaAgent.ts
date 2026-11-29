@@ -790,11 +790,14 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   const normLower = normalizedTranscript.toLowerCase();
 
   const custMatch = normalizedTranscript.match(
-    /([A-Za-z]+)\s+(?:ke|ka|ki)\s+(?:naam(?:\s+pe)?|udhaar|khate|bill)/i,
+    /([A-Za-z]+(?:\s+ji)?)\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i,
   );
   const rawCust = custMatch?.[1]?.trim();
   const customerName = rawCust
-    ? rawCust.charAt(0).toUpperCase() + rawCust.slice(1)
+    ? rawCust
+        .split(/\s+/)
+        .map((w) => (w.toLowerCase() === 'ji' ? 'ji' : w.charAt(0).toUpperCase() + w.slice(1)))
+        .join(' ')
     : /udhaar|khate|credit|baaki/i.test(normLower)
       ? 'Regular Customer'
       : undefined;
@@ -803,7 +806,10 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
 
   // Strip trailing customer phrase before splitting into item clauses
   const itemsSection = normalizedTranscript
-    .replace(/,?\s*[A-Za-z]+\s+(?:ke|ka|ki)\s+(?:naam(?:\s+pe)?|udhaar|khate|bill).*$/i, '')
+    .replace(
+      /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
+      '',
+    )
     .trim();
 
   const clauses = itemsSection
@@ -854,20 +860,25 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     if (!rawName || /^(udhaar|khate|mein|rupaye?|rs|plus|into)$/i.test(rawName)) continue;
 
     const isLoose = LOOSE_ITEM_WORDS.test(rawName) || /^(kg|kilo|gram|gm|g)$/i.test(unit);
-    const catalogHit = !isLoose ? findBestCatalogMatch(rawName) : null;
+    const invHit = (context.inventory ?? []).find((inv) =>
+      inv.name.toLowerCase().includes(rawName.toLowerCase()),
+    );
+    const catalogHit = !isLoose && !invHit ? findBestCatalogMatch(rawName) : null;
     const unitRate =
       explicitPrice !== null
         ? Math.round((explicitPrice / qty) * 100) / 100
-        : catalogHit
-          ? catalogHit.priceInr
-          : 0;
+        : invHit
+          ? invHit.sellPrice
+          : catalogHit
+            ? catalogHit.priceInr
+            : 0;
     const explicitAmount =
       explicitPrice !== null ? explicitPrice : Math.round(unitRate * qty * 100) / 100;
     const gstPercent = isLoose ? 0 : (catalogHit?.gstPercent ?? 12);
     const gstAmount = Math.round(((explicitAmount * gstPercent) / 100) * 100) / 100;
 
     items.push({
-      name: catalogHit ? catalogHit.name : translateItemName(rawName),
+      name: invHit ? invHit.name : catalogHit ? catalogHit.name : translateItemName(rawName),
       qty,
       unit,
       rate: unitRate,

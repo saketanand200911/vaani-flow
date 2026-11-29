@@ -897,27 +897,38 @@ function searchCatalog(query, limit = 15) {
   const catalog = getGroceryCatalog();
   const q = query.trim().toLowerCase();
   if (!q) return catalog.slice(0, limit);
-  const tokens = q.split(/\s+/).filter(Boolean);
+  const tokens = q.split(/\s+/).filter((t) => t.length >= 3 || tokensOrSingle(q));
   const scored = [];
   for (const item of catalog) {
+    const nameLower = item.name.toLowerCase();
     const haystack = `${item.name} ${item.brand} ${item.category} ${item.subCategory}`.toLowerCase();
     let score = 0;
     for (const tok of tokens) {
-      if (haystack.includes(tok)) score += 1;
+      if (nameLower.includes(tok)) score += 3;
+      else if (haystack.includes(tok)) score += 1;
     }
     if (score > 0) {
-      if (item.name.toLowerCase().includes(q)) score += 2;
+      if (nameLower.includes(q)) score += 4;
       scored.push({ item, score });
     }
   }
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, limit).map((s) => s.item);
 }
+function tokensOrSingle(q) {
+  return !q.includes(" ") && q.length >= 2;
+}
 function findBestCatalogMatch(spokenText) {
-  const cleaned = spokenText.toLowerCase().replace(/\b(\d+|packet|packets|pcs|kg|kilo|gram|g|aur|and|ke|ka|ki|udhaar|mein|daal|do)\b/g, " ").replace(/\s+/g, " ").trim();
-  if (cleaned.length < 2) return null;
+  const cleaned = spokenText.toLowerCase().replace(/\b(\d+|packet|packets|pcs|kg|kilo|gram|g|aur|and|ke|ka|ki|ji|liye|naam|pe|udhaar|mein|daal|do)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (cleaned.length < 3) return null;
+  const meaningfulTokens = cleaned.split(/\s+/).filter((t) => t.length >= 3);
+  if (meaningfulTokens.length === 0) return null;
   const matches = searchCatalog(cleaned, 1);
-  return matches.length > 0 ? matches[0] : null;
+  if (matches.length === 0) return null;
+  const top = matches[0];
+  const topNameBrand = `${top.name} ${top.brand}`.toLowerCase();
+  const hasRealOverlap = meaningfulTokens.some((tok) => topNameBrand.includes(tok));
+  return hasRealOverlap ? top : null;
 }
 
 // server/ollamaAgent.ts
@@ -1504,12 +1515,15 @@ function fallbackParse(transcript, context) {
   const normalizedTranscript = transcript.replace(/\baue\b/gi, "aur").replace(/₹/g, " rupay ").replace(/\s+/g, " ").trim();
   const normLower = normalizedTranscript.toLowerCase();
   const custMatch = normalizedTranscript.match(
-    /([A-Za-z]+)\s+(?:ke|ka|ki)\s+(?:naam(?:\s+pe)?|udhaar|khate|bill)/i
+    /([A-Za-z]+(?:\s+ji)?)\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i
   );
   const rawCust = custMatch?.[1]?.trim();
-  const customerName = rawCust ? rawCust.charAt(0).toUpperCase() + rawCust.slice(1) : /udhaar|khate|credit|baaki/i.test(normLower) ? "Regular Customer" : void 0;
+  const customerName = rawCust ? rawCust.split(/\s+/).map((w) => w.toLowerCase() === "ji" ? "ji" : w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : /udhaar|khate|credit|baaki/i.test(normLower) ? "Regular Customer" : void 0;
   const isUdhaar = /udhaar|khate|credit|baaki|naam\s+pe/i.test(normLower);
-  const itemsSection = normalizedTranscript.replace(/,?\s*[A-Za-z]+\s+(?:ke|ka|ki)\s+(?:naam(?:\s+pe)?|udhaar|khate|bill).*$/i, "").trim();
+  const itemsSection = normalizedTranscript.replace(
+    /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
+    ""
+  ).trim();
   const clauses = itemsSection.split(/\s*(?:,|\band\b|\baur\b|&)\s*/i).map((c) => c.trim()).filter(Boolean);
   const LOOSE_ITEM_WORDS = /\b(jeera|aata|atta|chawal|rice|cheeni|sugar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel)\b/i;
   const items = [];
@@ -1537,13 +1551,16 @@ function fallbackParse(transcript, context) {
     }
     if (!rawName || /^(udhaar|khate|mein|rupaye?|rs|plus|into)$/i.test(rawName)) continue;
     const isLoose = LOOSE_ITEM_WORDS.test(rawName) || /^(kg|kilo|gram|gm|g)$/i.test(unit);
-    const catalogHit = !isLoose ? findBestCatalogMatch(rawName) : null;
-    const unitRate = explicitPrice !== null ? Math.round(explicitPrice / qty * 100) / 100 : catalogHit ? catalogHit.priceInr : 0;
+    const invHit = (context.inventory ?? []).find(
+      (inv) => inv.name.toLowerCase().includes(rawName.toLowerCase())
+    );
+    const catalogHit = !isLoose && !invHit ? findBestCatalogMatch(rawName) : null;
+    const unitRate = explicitPrice !== null ? Math.round(explicitPrice / qty * 100) / 100 : invHit ? invHit.sellPrice : catalogHit ? catalogHit.priceInr : 0;
     const explicitAmount = explicitPrice !== null ? explicitPrice : Math.round(unitRate * qty * 100) / 100;
     const gstPercent = isLoose ? 0 : catalogHit?.gstPercent ?? 12;
     const gstAmount = Math.round(explicitAmount * gstPercent / 100 * 100) / 100;
     items.push({
-      name: catalogHit ? catalogHit.name : translateItemName(rawName),
+      name: invHit ? invHit.name : catalogHit ? catalogHit.name : translateItemName(rawName),
       qty,
       unit,
       rate: unitRate,
