@@ -479,6 +479,20 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(maggiParsed.data.items?.[0]?.qty, 3);
     assert.match(maggiParsed.data.items?.[0]?.name || '', /maggi/i);
     assert.equal(maggiParsed.data.totalAmount, 45);
+
+    // 12. Staff Learning returns detailed step-by-step Udhaar guidance
+    const learnRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: 'Ek Naya staff hun Udhar Kaise likhna hai', mode: 'staff_learn' }),
+    });
+    const learnParsed = (await learnRes.json()) as {
+      intent: string;
+      data: { answer?: string };
+    };
+    assert.equal(learnParsed.intent, 'staff_learn');
+    assert.ok((learnParsed.data.answer?.length ?? 0) > 60);
+    assert.match(learnParsed.data.answer || '', /Step 1/i);
   } finally {
     server.close();
   }

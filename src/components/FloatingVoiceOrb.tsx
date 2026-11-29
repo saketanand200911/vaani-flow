@@ -57,6 +57,7 @@ export default function FloatingVoiceOrb({
 
   const [open, setOpen] = useState(false);
   const [autoExecute, setAutoExecute] = useState(false);
+  const [alwaysOnMic, setAlwaysOnMic] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<VoiceParseResult | null>(null);
@@ -304,6 +305,34 @@ export default function FloatingVoiceOrb({
               ? 'Alt+V • Speak hisab, bill, udhaar, or "Khatabook kholo".'
               : 'Try saying "450 into 12 plus 300" or "Show features".'}
           </p>
+
+          {user && (
+            <div className="mt-2 flex items-center justify-between rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] px-3 py-1.5 text-[11px]">
+              <span className="font-semibold text-[#292820]">App Background Mic (Always Ready)</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const next = !alwaysOnMic;
+                  if (next && navigator.mediaDevices?.getUserMedia) {
+                    try {
+                      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                      stream.getTracks().forEach((tr) => tr.stop());
+                    } catch {
+                      setStatusMsg('Allow microphone permission in browser settings.');
+                      return;
+                    }
+                  }
+                  setAlwaysOnMic(next);
+                  if (next) triggerOrbListen();
+                }}
+                className={`rounded-lg px-2.5 py-0.5 font-bold transition ${
+                  alwaysOnMic ? 'bg-[#294B38] text-white' : 'bg-white text-[#294B38] border border-[#B7A394]'
+                }`}
+              >
+                {alwaysOnMic ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          )}
 
           {publicSummary && (
             <div className="mt-3 space-y-2 rounded-xl border border-[#B7A394] bg-[#F5F1EA] p-3 text-xs">

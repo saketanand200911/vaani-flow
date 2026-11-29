@@ -97,16 +97,17 @@ export default function AuthPage() {
 
   function handleVoiceAuthCommand(spoken: string) {
     setVoiceCmd(spoken);
-    const lower = spoken.toLowerCase();
+    const lower = spoken.toLowerCase().trim();
 
-    if (/google|गूगल|gmail|email se login/i.test(lower)) {
+    if (/google|गूगल|gmail se login|google se/i.test(lower)) {
       setGoogleHighlighted(true);
-      setVoiceStatus('Google Login selected! Click your email ID in the Google popup or button below.');
+      setVoiceStatus('Google Login selected! Apni email ID par click karte hi login ho jayega.');
       speakText(
         voiceLang === 'Hindi'
           ? 'Google login chuna gaya hai. Apni email ID par click karein.'
-          : 'Google login selected. Please click your email ID to continue.',
+          : 'Google login selected. Click your email ID to sign in immediately.',
       );
+      googleBtnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       try {
         window.google?.accounts?.id?.prompt();
       } catch {
@@ -127,15 +128,91 @@ export default function AuthPage() {
       return;
     }
 
+    // Parse spoken email: "email saket at gmail dot com" or "saket@gmail.com"
+    const normalizedEmail = lower
+      .replace(/^(?:email|mail|id)\s*(?:is|hai)?\s*/i, '')
+      .replace(/\s+at\s+/g, '@')
+      .replace(/\s+dot\s+/g, '.')
+      .replace(/\s+/g, '');
+    if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(normalizedEmail)) {
+      const extractedEmail = normalizedEmail.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)![0];
+      setEmail(extractedEmail);
+      setIdentifier(extractedEmail);
+      setVoiceStatus(`Email filled: ${extractedEmail}`);
+      speakText(`Email set to ${extractedEmail}`);
+      return;
+    }
+
+    // Parse spoken phone number (8-12 digits, even with spaces)
+    const digitsOnly = lower.replace(/[^\d]/g, '');
+    if (/^\d{10,12}$/.test(digitsOnly) || (/^(?:number|phone|mobile|otp)\b/i.test(lower) && digitsOnly.length >= 4)) {
+      if (digitsOnly.length >= 10) {
+        const num = digitsOnly.slice(-10);
+        setPhone(num);
+        setIdentifier(num);
+        setVoiceStatus(`Phone number filled: ${num}`);
+        speakText(`Phone number ${num} filled.`);
+        if (/otp|bhejo|send/i.test(lower)) {
+          setTab('otp');
+        }
+        return;
+      }
+      if (/otp/i.test(lower) && digitsOnly.length >= 4 && digitsOnly.length <= 6) {
+        setTab('otp');
+        setOtpCode(digitsOnly);
+        setVoiceStatus(`OTP code filled: ${digitsOnly}`);
+        speakText(`OTP code ${digitsOnly} entered.`);
+        return;
+      }
+    }
+
+    // Parse spoken name / business / password
+    const nameMatch = spoken.match(/(?:my name is|name is|naam|name)\s+([a-zA-Z\s]{2,35})/i);
+    if (nameMatch) {
+      const val = nameMatch[1].trim();
+      setName(val);
+      setTab('register');
+      setVoiceStatus(`Name filled: ${val}`);
+      speakText(`Name set to ${val}`);
+      return;
+    }
+
+    const bizMatch = spoken.match(/(?:business|shop|dukaan|store)\s*(?:name|ka naam)?\s*(?:is|hai)?\s+([a-zA-Z0-9\s&]{2,45})/i);
+    if (bizMatch) {
+      const val = bizMatch[1].trim();
+      setBusinessName(val);
+      setTab('register');
+      setVoiceStatus(`Business name filled: ${val}`);
+      speakText(`Business name set to ${val}`);
+      return;
+    }
+
+    const passMatch = spoken.match(/(?:password|pass)\s*(?:is|hai)?\s+([^\s]{4,30})/i);
+    if (passMatch) {
+      setPassword(passMatch[1].trim());
+      setVoiceStatus('Password filled by voice.');
+      speakText('Password entered.');
+      return;
+    }
+
+    if (/otp\s*(?:bhejo|send|karo|login)/i.test(lower)) {
+      setTab('otp');
+      setVoiceStatus('Switched to Mobile OTP tab.');
+      speakText('Mobile OTP tab opened. Speak your 10 digit phone number.');
+      return;
+    }
+
     if (/register|create|naya account|sign up/i.test(lower)) {
       setTab('register');
       setVoiceStatus('Switched to Create Account.');
+      speakText('Create Account tab opened.');
       return;
     }
 
     if (/login|sign in/i.test(lower)) {
       setTab('login');
       setVoiceStatus('Switched to Sign In.');
+      speakText('Sign In tab opened.');
     }
   }
 

@@ -1194,6 +1194,9 @@ async function parseVoiceCommand(transcript, context) {
   if ((deterministic.intent === "bill" || deterministic.intent === "udhaar") && deterministic.data.items && deterministic.data.items.length > 0 && deterministic.data.items.every((i) => i.amount > 0)) {
     return deterministic;
   }
+  if (context.mode === "staff_learn" && deterministic.intent === "staff_learn") {
+    return deterministic;
+  }
   if (deterministic.intent === "inventory_add" && deterministic.data.needsMoreInfo) {
     return deterministic;
   }
@@ -1205,6 +1208,9 @@ async function parseVoiceCommand(transcript, context) {
     try {
       const ollamaResult = await queryOllama(cleanTranscript, context, status.activeModel);
       if (ollamaResult) {
+        if (ollamaResult.intent === "staff_learn" && (!ollamaResult.data?.answer || ollamaResult.data.answer.trim().length < 30)) {
+          return deterministic;
+        }
         return ollamaResult;
       }
     } catch {
@@ -1502,15 +1508,48 @@ function fallbackParse(transcript, context) {
   }
   if (context.mode === "staff_learn" || /kaise|how to|safety|steps|sikhao|naya staff|rule|standard rate/i.test(lower)) {
     const matchingSop = context.sops?.find(
-      (s) => lower.split(/\s+/).some((w) => w.length > 3 && (s.title.toLowerCase().includes(w) || s.content.toLowerCase().includes(w)))
+      (s) => !/Live Store Catalog|Low-Stock/i.test(s.title) && lower.split(/\s+/).some((w) => w.length > 3 && (s.title.toLowerCase().includes(w) || s.content.toLowerCase().includes(w)))
     );
-    const answer = matchingSop ? `${firstName} ji, ${matchingSop.title}: ${matchingSop.content}` : context.role === "field_worker" ? `${firstName} ji \u2014 Step 1: Turn off main power supply before inspection. Step 2: Log required materials by site name. Step 3: Speak parts & service charge at the end to generate the English PDF invoice.` : `${firstName} ji \u2014 Step 1: Tap the mic and speak items + prices/quantities in Hinglish. Step 2: Mention customer name (e.g. "Rameshwar ke naam pe"). Step 3: Confirm to auto-update stock and Khatabook.`;
+    let answer;
+    if (matchingSop) {
+      answer = `${firstName} ji, ${matchingSop.title}: ${matchingSop.content}`;
+    } else if (/udhaar|udhar|baaki|khata|credit/i.test(lower)) {
+      answer = localizeMsg(
+        context.language,
+        `${firstName} ji, Udhaar likhne ke liye: Step 1: Mic button dabayein aur saaman + customer ka naam + "udhaar" bolein (jaise: "2 kilo aata Rameshwar ke udhaar mein daal do"). Step 2: Preview check karke "Confirm & Save" dabayein. Step 3: Jab customer paise wapas karein, toh Khatabook page par "Record" ya "Mark Paid" button se entry clear kar dein.`,
+        `${firstName} \u091C\u0940, \u0909\u0927\u093E\u0930 \u0932\u093F\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F: Step 1: \u092E\u093E\u0907\u0915 \u0926\u092C\u093E\u0915\u0930 \u0938\u093E\u092E\u093E\u0928 + \u0917\u094D\u0930\u093E\u0939\u0915 \u0915\u093E \u0928\u093E\u092E + "\u0909\u0927\u093E\u0930" \u092C\u094B\u0932\u0947\u0902 (\u091C\u0948\u0938\u0947: "2 \u0915\u093F\u0932\u094B \u0906\u091F\u093E \u0930\u093E\u092E\u0947\u0936\u094D\u0935\u0930 \u0915\u0947 \u0909\u0927\u093E\u0930 \u092E\u0947\u0902 \u0921\u093E\u0932 \u0926\u094B")\u0964 Step 2: \u092A\u094D\u0930\u093F\u0935\u094D\u092F\u0942 \u0926\u0947\u0916\u0915\u0930 "Confirm & Save" \u0926\u092C\u093E\u090F\u0902\u0964 Step 3: \u092A\u0948\u0938\u0947 \u092E\u093F\u0932\u0928\u0947 \u092A\u0930 Khatabook \u092A\u0947\u091C \u0938\u0947 "Record" \u092F\u093E "Mark Paid" \u0915\u0930 \u0926\u0947\u0902\u0964`,
+        `${firstName} ji, to log Udhaar (credit): Step 1: Tap the mic and speak the items, customer name, and "udhaar" (e.g., "2 kg atta for Rameshwar udhaar"). Step 2: Review the preview and tap "Confirm & Save". Step 3: When they pay later, open Khatabook and click "Record" or "Mark Paid".`
+      );
+    } else if (/stock|inventory|samaan|add|godown/i.test(lower)) {
+      answer = localizeMsg(
+        context.language,
+        `${firstName} ji, Stock / Inventory mein naya saaman jodne ke liye: Step 1: Mic dabayein aur "stock mein add kar do" bolein (jaise: "50 packet Maggi stock mein add kar do"). Step 2: Agar rate poocha jaye toh selling price batayein aur Confirm karein. Step 3: Stock apne aap Inventory page par update ho jayega.`,
+        `${firstName} \u091C\u0940, \u0938\u094D\u091F\u0949\u0915 \u091C\u094B\u0921\u093C\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F: \u092E\u093E\u0907\u0915 \u0926\u092C\u093E\u0915\u0930 \u092C\u094B\u0932\u0947\u0902 "50 packet Maggi stock mein add kar do", \u092B\u093F\u0930 Confirm \u0915\u0930\u0947\u0902\u0964`,
+        `${firstName} ji, to add stock: Tap the mic and say e.g. "Add 50 packets Maggi to stock", fill sell price if asked, and Confirm.`
+      );
+    } else if (/wholesaler|order|delivery/i.test(lower)) {
+      answer = localizeMsg(
+        context.language,
+        `${firstName} ji, Wholesaler ko order list bhejne ke liye Order List page par jayein ya mic se bolein: "50 packet maggi, 10 kilo atta wholesaler ko bhejna hai". Confirm karte hi alag log mein list save hogi aur PDF download ho jayega.`,
+        `${firstName} \u091C\u0940, \u0939\u094B\u0932\u0938\u0947\u0932\u0930 \u0915\u094B \u0911\u0930\u094D\u0921\u0930 \u0932\u093F\u0938\u094D\u091F \u092D\u0947\u091C\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F Order List \u092A\u0947\u091C \u092A\u0930 \u092C\u094B\u0932\u0947\u0902: "50 packet maggi, 10 kilo atta wholesaler ko bhejna hai", \u092B\u093F\u0930 PDF \u0921\u093E\u0909\u0928\u0932\u094B\u0921 \u0915\u0930\u0947\u0902\u0964`,
+        `${firstName} ji, to send a Wholesaler Order List: Open Order List or speak "50 packet maggi, 10 kilo atta for wholesaler", then Confirm & Download List PDF.`
+      );
+    } else if (context.role === "field_worker") {
+      answer = `${firstName} ji \u2014 Step 1: Turn off main power supply before inspection. Step 2: Log required materials by site name. Step 3: Speak parts & service charge at the end to generate the English PDF invoice.`;
+    } else {
+      answer = localizeMsg(
+        context.language,
+        `${firstName} ji \u2014 Step 1: Mic button dabayein aur item + quantity Hinglish mein bolein (jaise: "3 packet maggi Sharma ji ke liye"). Step 2: Preview check karke "Confirm & Save" dabayein. Step 3: Payment ke liye Cash ya UPI QR select karein \u2014 bill aur stock dono apne aap update ho jayenge.`,
+        `${firstName} \u091C\u0940 \u2014 Step 1: \u092E\u093E\u0907\u0915 \u0926\u092C\u093E\u0915\u0930 \u0906\u0907\u091F\u092E \u0914\u0930 \u092E\u093E\u0924\u094D\u0930\u093E \u092C\u094B\u0932\u0947\u0902\u0964 Step 2: \u092A\u094D\u0930\u093F\u0935\u094D\u092F\u0942 \u0926\u0947\u0916\u0915\u0930 "Confirm & Save" \u0926\u092C\u093E\u090F\u0902\u0964 Step 3: Cash \u092F\u093E UPI QR \u091A\u0941\u0928\u0947\u0902\u0964`,
+        `${firstName} ji \u2014 Step 1: Tap the mic and speak items + quantities. Step 2: Confirm & Save the preview. Step 3: Choose Cash or UPI QR to complete payment.`
+      );
+    }
     return {
       intent: "staff_learn",
       engine: "fallback",
       transcript,
-      englishSummary: "Step-by-step staff guidance ready",
-      confidence: 0.86,
+      englishSummary: answer,
+      confidence: 0.9,
       data: { answer }
     };
   }
