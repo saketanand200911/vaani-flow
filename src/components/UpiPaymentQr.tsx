@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
-import { CheckCircle2, Clock, QrCode, RefreshCw, X } from 'lucide-react';
+import { CheckCircle2, Clock, Loader2, QrCode, RefreshCw, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { UserProfile } from '../../shared/types';
+import { apiFetch } from '../api/client';
 
 interface UpiPaymentQrProps {
   user: UserProfile;
   amount: number;
+  entryId?: string;
   customerName?: string;
   note?: string;
   onClose?: () => void;
   onMarkPaid?: () => Promise<void> | void;
+  onPaymentDetected?: () => void;
 }
 
 const FIVE_MINUTES_SEC = 5 * 60;
@@ -26,15 +29,19 @@ export function resolveMerchantVpa(user: UserProfile): string | null {
 export default function UpiPaymentQr({
   user,
   amount,
+  entryId,
   customerName,
   note,
   onClose,
   onMarkPaid,
+  onPaymentDetected,
 }: UpiPaymentQrProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [secondsLeft, setSecondsLeft] = useState(FIVE_MINUTES_SEC);
   const [nonce, setNonce] = useState(() => Date.now());
   const [markingPaid, setMarkingPaid] = useState(false);
+  const [paidConfirmed, setPaidConfirmed] = useState(false);
+  const [utr, setUtr] = useState('');
 
   const exactAmount = Math.max(0, Math.round(amount * 100) / 100);
   const vpa = useMemo(() => resolveMerchantVpa(user), [user]);
@@ -48,11 +55,11 @@ export default function UpiPaymentQr({
       am: exactAmount.toFixed(2),
       mam: exactAmount.toFixed(2),
       cu: 'INR',
-      tr: `VF${nonce}`,
+      tr: entryId ? `VF-${entryId}-${nonce}` : `VF${nonce}`,
       tn: note || `Bill for ${customerName || 'Customer'}`,
     });
     return `upi://pay?${params.toString()}`;
-  }, [vpa, exactAmount, user.businessName, user.name, nonce, note, customerName]);
+  }, [vpa, exactAmount, user.businessName, user.name, entryId, nonce, note, customerName]);
 
   const generateQr = useCallback(async () => {
     if (!upiUri) {
@@ -72,12 +79,50 @@ export default function UpiPaymentQr({
   }, [generateQr]);
 
   useEffect(() => {
-    if (expired) return;
+    if (expired || paidConfirmed) return;
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [expired]);
+  }, [expired, paidConfirmed]);
+
+  // Poll backend every 3s while QR is active so external/webhook confirmations auto-mark Paid
+  useEffect(() => {
+    if (!entryId || expired || paidConfirmed) return;
+    const poller = window.setInterval(async () => {
+      try {
+        const res = await apiFetch<{ paid: boolean }>(`/api/khata/${encodeURIComponent(entryId)}/status`);
+        if (res.paid) {
+          setPaidConfirmed(true);
+          window.dispatchEvent(new CustomEvent('vaani:data-updated'));
+          onPaymentDetected?.();
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    }, 3000);
+    return () => window.clearInterval(poller);
+  }, [entryId, expired, paidConfirmed, onPaymentDetected]);
+
+  async function handleConfirmPayment() {
+    setMarkingPaid(true);
+    try {
+      if (entryId) {
+        await apiFetch('/api/payments/confirm', {
+          method: 'POST',
+          body: JSON.stringify({ entryId, method: 'upi', utr: utr.trim() || undefined }),
+        });
+      }
+      if (onMarkPaid) {
+        await onMarkPaid();
+      }
+      setPaidConfirmed(true);
+      window.dispatchEvent(new CustomEvent('vaani:data-updated'));
+      onPaymentDetected?.();
+    } finally {
+      setMarkingPaid(false);
+    }
+  }
 
   function handleRegenerate() {
     setNonce(Date.now());
@@ -106,7 +151,26 @@ export default function UpiPaymentQr({
         )}
       </div>
 
-      {!vpa ? (
+      {paidConfirmed ? (
+        <div className="flex flex-col items-center rounded-xl border border-[#294B38]/30 bg-[#DCE9DD] p-5 text-center">
+          <CheckCircle2 className="h-10 w-10 text-[#294B38]" />
+          <div className="mt-2 text-base font-extrabold text-[#294B38]">
+            Payment Received &amp; Marked Paid!
+          </div>
+          <div className="mt-1 text-xs text-[#292820]">
+            ₹{exactAmount} via UPI{utr.trim() ? ` (UTR: ${utr.trim()})` : ''} has been recorded.
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-4 rounded-xl bg-[#294B38] px-5 py-2 text-xs font-bold text-white hover:bg-[#203D2D]"
+            >
+              Done
+            </button>
+          )}
+        </div>
+      ) : !vpa ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           Shopkeeper UPI ID ya Bank Account set nahi hai.{' '}
           <Link to="/settings" className="font-bold underline">
@@ -120,9 +184,16 @@ export default function UpiPaymentQr({
         </div>
       ) : (
         <div className="flex flex-col items-center text-center">
-          <div className="mb-2 flex items-center gap-1.5 rounded-full bg-[#DCE9DD] px-3 py-1 text-xs font-bold text-[#294B38]">
-            <Clock className="h-3.5 w-3.5" />
-            {expired ? 'QR Expired (5 min limit)' : `Active for ${mins}:${secs}`}
+          <div className="mb-2 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCE9DD] px-3 py-1 text-xs font-bold text-[#294B38]">
+              <Clock className="h-3.5 w-3.5" />
+              {expired ? 'QR Expired (5 min limit)' : `Active for ${mins}:${secs}`}
+            </span>
+            {entryId && !expired && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F5F1EA] px-2.5 py-1 text-[11px] font-semibold text-[#668875]">
+                <Loader2 className="h-3 w-3 animate-spin" /> Listening...
+              </span>
+            )}
           </div>
 
           <div className="relative rounded-2xl border border-[#DFD4C7] bg-[#F5F1EA] p-3">
@@ -157,23 +228,25 @@ export default function UpiPaymentQr({
             Works on GPay, PhonePe, Paytm, BHIM · Amount locked (kam/zyada nahi hoga)
           </div>
 
-          {onMarkPaid && !expired && (
-            <button
-              type="button"
-              disabled={markingPaid}
-              onClick={async () => {
-                setMarkingPaid(true);
-                try {
-                  await onMarkPaid();
-                } finally {
-                  setMarkingPaid(false);
-                }
-              }}
-              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] px-4 py-2 text-xs font-bold text-white hover:bg-[#203D2D] disabled:opacity-60"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {markingPaid ? 'Updating...' : 'Payment Received · Mark Paid'}
-            </button>
+          {!expired && (entryId || onMarkPaid) && (
+            <div className="mt-3 w-full space-y-2">
+              <input
+                type="text"
+                value={utr}
+                onChange={(e) => setUtr(e.target.value)}
+                placeholder="Optional: UPI Ref / UTR last 4 digits"
+                className="w-full rounded-xl border border-[#DFD4C7] bg-[#F5F1EA]/60 px-3 py-1.5 text-xs text-[#292820] focus:border-[#294B38] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={markingPaid}
+                onClick={handleConfirmPayment}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] px-4 py-2 text-xs font-bold text-white hover:bg-[#203D2D] disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {markingPaid ? 'Marking Paid...' : 'Payment Received · Auto-Mark Paid'}
+              </button>
+            </div>
           )}
         </div>
       )}

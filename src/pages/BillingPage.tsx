@@ -60,6 +60,9 @@ export default function BillingPage() {
   const [calcResult, setCalcResult] = useState<number | null>(null);
   const [bills, setBills] = useState<KhataEntry[]>([]);
   const [qrBill, setQrBill] = useState<KhataEntry | null>(null);
+  const [lastSavedBill, setLastSavedBill] = useState<KhataEntry | null>(null);
+  const [paymentChoice, setPaymentChoice] = useState<'cash' | 'upi' | null>(null);
+  const [paymentDoneMsg, setPaymentDoneMsg] = useState<string | null>(null);
 
   const loadBills = useCallback(async () => {
     const res = await apiFetch<{ entries: KhataEntry[] }>('/api/khata');
@@ -141,7 +144,7 @@ export default function BillingPage() {
       const subtotal = draftItems.reduce((s, i) => s + i.amount, 0);
       const gstTotal = Math.round(draftItems.reduce((s, i) => s + (i.gstAmount ?? 0), 0) * 100) / 100;
       const grandTotal = Math.round((subtotal + gstTotal) * 100) / 100;
-      await apiFetch('/api/khata', {
+      const res = await apiFetch<{ entry: KhataEntry }>('/api/khata', {
         method: 'POST',
         body: JSON.stringify({
           type: billType,
@@ -153,6 +156,9 @@ export default function BillingPage() {
           profitAmount: Math.round(subtotal * 0.15 * 100) / 100,
         }),
       });
+      setLastSavedBill(res.entry);
+      setPaymentChoice(null);
+      setPaymentDoneMsg(null);
       setDraftItems([]);
       setCustomerName('Walk-in Customer');
       loadBills();
@@ -376,6 +382,66 @@ export default function BillingPage() {
               </div>
             </div>
           )}
+
+          {lastSavedBill && (
+            <div className="mt-4 rounded-2xl border border-[#294B38]/30 bg-[#DCE9DD]/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#294B38]">
+                    Bill Saved · ₹{lastSavedBill.totalAmount} ({lastSavedBill.customerName})
+                  </div>
+                  <div className="mt-0.5 text-xs text-[#292820]">
+                    Select payment method:
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#B7A394] bg-white px-3.5 py-2 text-xs font-bold text-[#292820]">
+                    <input
+                      type="checkbox"
+                      checked={paymentChoice === 'cash'}
+                      onChange={async (e) => {
+                        if (!e.target.checked) {
+                          setPaymentChoice(null);
+                          return;
+                        }
+                        setPaymentChoice('cash');
+                        setQrBill(null);
+                        await apiFetch('/api/payments/confirm', {
+                          method: 'POST',
+                          body: JSON.stringify({ entryId: lastSavedBill.id, method: 'cash' }),
+                        });
+                        setPaymentDoneMsg(`₹${lastSavedBill.totalAmount} marked Paid via Cash ✓`);
+                        loadBills();
+                      }}
+                      className="h-4 w-4 accent-[#294B38]"
+                    />
+                    Cash
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#294B38] bg-white px-3.5 py-2 text-xs font-bold text-[#294B38]">
+                    <input
+                      type="checkbox"
+                      checked={paymentChoice === 'upi'}
+                      onChange={(e) => {
+                        if (!e.target.checked) {
+                          setPaymentChoice(null);
+                          setQrBill(null);
+                          return;
+                        }
+                        setPaymentChoice('upi');
+                        setPaymentDoneMsg(null);
+                        setQrBill(lastSavedBill);
+                      }}
+                      className="h-4 w-4 accent-[#294B38]"
+                    />
+                    UPI (Auto QR)
+                  </label>
+                </div>
+              </div>
+              {paymentDoneMsg && (
+                <div className="mt-2.5 text-xs font-bold text-[#294B38]">{paymentDoneMsg}</div>
+              )}
+            </div>
+          )}
         </div>
 
         <ProductScanner
@@ -493,9 +559,14 @@ export default function BillingPage() {
           <div className="w-full max-w-sm">
             <UpiPaymentQr
               user={user}
+              entryId={qrBill.id}
               amount={qrBill.totalAmount}
               customerName={qrBill.customerName}
               onClose={() => setQrBill(null)}
+              onPaymentDetected={() => {
+                setPaymentDoneMsg(`₹${qrBill.totalAmount} UPI payment verified & marked Paid ✓`);
+                loadBills();
+              }}
             />
           </div>
         </div>

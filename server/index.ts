@@ -1025,6 +1025,50 @@ export function createApp() {
     res.json({ entry });
   });
 
+  // Live payment status polling for 5-min UPI QR
+  app.get('/api/khata/:id/status', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === ownerId);
+    if (!entry) {
+      res.status(404).json({ error: 'Entry not found.' });
+      return;
+    }
+    const paidAmount = entry.paidAmount ?? (entry.type === 'sale' ? entry.totalAmount : 0);
+    const paid = paidAmount >= entry.totalAmount || /\(Paid via (UPI|Cash)/i.test(entry.description);
+    res.json({ id: entry.id, totalAmount: entry.totalAmount, paidAmount, paid });
+  });
+
+  // Confirm Cash or UPI payment & auto-mark entry as Paid
+  app.post('/api/payments/confirm', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const { entryId, method, utr } = (req.body || {}) as {
+      entryId?: string;
+      method?: 'cash' | 'upi';
+      utr?: string;
+    };
+    if (!entryId) {
+      res.status(400).json({ error: 'entryId is required.' });
+      return;
+    }
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entry = db.khata.find((k) => k.id === entryId && k.userId === ownerId);
+    if (!entry) {
+      res.status(404).json({ error: 'Bill / Udhaar entry not found.' });
+      return;
+    }
+    entry.paidAmount = entry.totalAmount;
+    const label = method === 'cash' ? 'Cash' : 'UPI';
+    const utrNote = utr && utr.trim() ? ` · UTR ${utr.trim()}` : '';
+    if (!/\(Paid via /i.test(entry.description)) {
+      entry.description = `${entry.description} (Paid via ${label}${utrNote})`;
+    }
+    saveDb();
+    res.json({ ok: true, paid: true, entry });
+  });
+
   // Site Materials
   app.get('/api/sites/materials', requireAuth, (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;

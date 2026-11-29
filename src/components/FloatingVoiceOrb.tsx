@@ -65,6 +65,7 @@ export default function FloatingVoiceOrb({
   const [savedInvoice, setSavedInvoice] = useState<FieldInvoice | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [showBillQr, setShowBillQr] = useState(false);
+  const [orbPaymentChoice, setOrbPaymentChoice] = useState<'cash' | 'upi' | null>(null);
   const [invDraft, setInvDraft] = useState<{ name: string; qty: string; unit: string; sellPrice: string } | null>(null);
 
   const { listening, speaking, error: micError, startListening, stopListening, speakText } =
@@ -142,7 +143,11 @@ export default function FloatingVoiceOrb({
         method: 'POST',
         body: JSON.stringify(parsed),
       });
-      if (res.khataEntry) setSavedBill(res.khataEntry);
+      if (res.khataEntry) {
+        setSavedBill(res.khataEntry);
+        setOrbPaymentChoice(null);
+        setShowBillQr(false);
+      }
       if (res.invoice) setSavedInvoice(res.invoice);
       setStatusMsg(`Done: ${parsed.englishSummary}`);
       speakText(`Done. ${parsed.englishSummary}`);
@@ -431,6 +436,52 @@ export default function FloatingVoiceOrb({
 
           {savedBill && user && (
             <div className="mt-2 space-y-2">
+              <div className="rounded-xl border border-[#DCE9DD] bg-[#F5F1EA] p-2.5">
+                <div className="mb-1.5 text-[11px] font-bold text-[#294B38]">
+                  Payment Method (₹{savedBill.totalAmount}):
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#B7A394] bg-white px-2.5 py-1 text-xs font-bold text-[#292820]">
+                    <input
+                      type="checkbox"
+                      checked={orbPaymentChoice === 'cash'}
+                      onChange={async (e) => {
+                        if (!e.target.checked) {
+                          setOrbPaymentChoice(null);
+                          return;
+                        }
+                        setOrbPaymentChoice('cash');
+                        setShowBillQr(false);
+                        await apiFetch('/api/payments/confirm', {
+                          method: 'POST',
+                          body: JSON.stringify({ entryId: savedBill.id, method: 'cash' }),
+                        });
+                        setStatusMsg(`₹${savedBill.totalAmount} marked Paid via Cash ✓`);
+                        window.dispatchEvent(new CustomEvent('vaani:data-updated'));
+                      }}
+                      className="h-3.5 w-3.5 accent-[#294B38]"
+                    />
+                    Cash
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#294B38] bg-white px-2.5 py-1 text-xs font-bold text-[#294B38]">
+                    <input
+                      type="checkbox"
+                      checked={orbPaymentChoice === 'upi'}
+                      onChange={(e) => {
+                        if (!e.target.checked) {
+                          setOrbPaymentChoice(null);
+                          setShowBillQr(false);
+                          return;
+                        }
+                        setOrbPaymentChoice('upi');
+                        setShowBillQr(true);
+                      }}
+                      className="h-3.5 w-3.5 accent-[#294B38]"
+                    />
+                    UPI (QR)
+                  </label>
+                </div>
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -450,9 +501,13 @@ export default function FloatingVoiceOrb({
               {showBillQr && (
                 <UpiPaymentQr
                   user={user}
+                  entryId={savedBill.id}
                   amount={savedBill.totalAmount}
                   customerName={savedBill.customerName}
                   onClose={() => setShowBillQr(false)}
+                  onPaymentDetected={() => {
+                    setStatusMsg(`₹${savedBill.totalAmount} UPI payment verified & marked Paid ✓`);
+                  }}
                 />
               )}
             </div>
