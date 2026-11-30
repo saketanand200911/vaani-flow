@@ -16,6 +16,28 @@
     "desktop": "electron desktop/main.cjs",
     "desktop:local": "VAANI_DESKTOP_LOCAL=1 electron desktop/main.cjs"
   },
+  "build": {
+    "appId": "in.vaaniflow.desktop",
+    "productName": "VaaniFlow",
+    "directories": {
+      "output": "dist-desktop"
+    },
+    "files": [
+      "desktop/**/*",
+      "public/vaani-flow-logo.png",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.business",
+      "target": ["dmg"]
+    },
+    "win": {
+      "target": ["nsis"]
+    },
+    "linux": {
+      "target": ["AppImage"]
+    }
+  },
   "dependencies": {
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.18.0",

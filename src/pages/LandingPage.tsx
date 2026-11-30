@@ -606,73 +606,47 @@ export default function LandingPage() {
                   Works on Android, iOS, macOS, Windows &amp; Linux — and keeps working offline after login with automatic cloud sync.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const evt = (window as unknown as { __vfInstallPrompt?: { prompt: () => void } }).__vfInstallPrompt;
-                  if (evt) {
-                    evt.prompt();
-                  } else {
-                    alert(
-                      'To install VaaniFlow App:\n• Android / Windows / Linux / macOS (Chrome/Edge): Tap browser menu (⋮) -> "Install VaaniFlow App"\n• iPhone / iPad (Safari): Tap Share (↑) -> "Add to Home Screen"',
-                    );
-                  }
-                }}
-                className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[#294B38] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#203D2D]"
-              >
-                <Download className="h-4 w-4" /> Install App Now
-              </button>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const evt = (window as unknown as { __vfInstallPrompt?: { prompt: () => void } }).__vfInstallPrompt;
+                    if (evt) {
+                      evt.prompt();
+                    } else {
+                      alert(
+                        'Install directly from your browser:\n• Chrome / Edge (Android, Windows, Mac, Linux): Click the Install icon in the address bar or Menu -> "Install VaaniFlow"\n• iPhone / iPad (Safari): Tap Share (↑) -> "Add to Home Screen"',
+                      );
+                    }
+                  }}
+                  className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[#294B38] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#203D2D]"
+                >
+                  <Download className="h-4 w-4" /> Install App Now
+                </button>
+                <a
+                  href="https://github.com/saketanand200911/vaani-flow/releases"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl border border-[#294B38] bg-white px-4 py-2.5 text-xs font-bold text-[#294B38] hover:bg-[#DCE9DD]/40"
+                >
+                  <Laptop className="h-4 w-4" /> Native Desktop (.dmg / .exe)
+                </a>
+              </div>
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
-                {
-                  os: 'Android',
-                  icon: Smartphone,
-                  hint: 'Chrome -> Install App / Add to Home Screen',
-                  href: null,
-                },
-                {
-                  os: 'iOS (iPhone/iPad)',
-                  icon: Smartphone,
-                  hint: 'Safari -> Share (↑) -> Add to Home Screen',
-                  href: null,
-                },
-                {
-                  os: 'macOS',
-                  icon: Laptop,
-                  hint: 'Download Mac App Launcher (or npm run desktop)',
-                  href: '/downloads/VaaniFlow-Mac.command',
-                },
-                {
-                  os: 'Windows',
-                  icon: Laptop,
-                  hint: 'Download Windows App Launcher (.bat)',
-                  href: '/downloads/VaaniFlow-Windows.bat',
-                },
-                {
-                  os: 'Linux',
-                  icon: Laptop,
-                  hint: 'Download Linux App Launcher (.sh)',
-                  href: '/downloads/VaaniFlow-Linux.sh',
-                },
+                { os: 'Android', icon: Smartphone, hint: 'Chrome -> Install App (Zero browser bar)' },
+                { os: 'iOS (iPhone/iPad)', icon: Smartphone, hint: 'Safari -> Share (↑) -> Add to Home Screen' },
+                { os: 'macOS', icon: Laptop, hint: 'Chrome Install App or Native .dmg' },
+                { os: 'Windows', icon: Laptop, hint: 'Chrome/Edge Install App or Native .exe' },
+                { os: 'Linux', icon: Laptop, hint: 'Chrome Install App or Native .AppImage' },
               ].map((p) => (
-                <div key={p.os} className="flex flex-col justify-between rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3.5 text-xs">
-                  <div>
-                    <div className="flex items-center gap-2 font-bold text-[#292820]">
-                      <p.icon className="h-4 w-4 text-[#294B38]" /> {p.os}
-                    </div>
-                    <div className="mt-1 text-[11px] text-[#77736B]">{p.hint}</div>
+                <div key={p.os} className="rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3.5 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-[#292820]">
+                    <p.icon className="h-4 w-4 text-[#294B38]" /> {p.os}
                   </div>
-                  {p.href && (
-                    <a
-                      href={p.href}
-                      download
-                      className="mt-2.5 inline-flex items-center justify-center gap-1 rounded-lg bg-[#294B38] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#203D2D]"
-                    >
-                      <Download className="h-3 w-3" /> Download
-                    </a>
-                  )}
+                  <div className="mt-1 text-[11px] text-[#77736B]">{p.hint}</div>
                 </div>
               ))}
             </div>
