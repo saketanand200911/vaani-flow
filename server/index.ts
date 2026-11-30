@@ -20,6 +20,7 @@ import {
   deleteIpSessionInSupabase,
   getIpSessionFromSupabase,
   isSupabaseEnabled,
+  refreshUsersFromSupabase,
 } from './supabase.ts';
 import { sendWelcomeEmail } from './mailer.ts';
 import { extractLocalTenDigits, sendSmsOtp, verifyOtpChallenge } from './otp.ts';
@@ -1485,13 +1486,14 @@ export function createApp() {
   });
 
   // Nearby Registered Wholesalers & 3km Shopkeepers (with opt-in visibility & approval gate)
-  app.get('/api/wholesalers/nearby', requireAuth, (req, res) => {
+  app.get('/api/wholesalers/nearby', requireAuth, async (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
     const lat = Number(req.query.lat);
     const lng = Number(req.query.lng);
     const filterType = req.query.type === 'shopkeepers' ? 'shopkeepers' : 'wholesalers';
     const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
     const db = loadDb();
+    await refreshUsersFromSupabase(db);
 
     const toRad = (deg: number) => (deg * Math.PI) / 180;
     const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {

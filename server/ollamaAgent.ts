@@ -1063,23 +1063,26 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     .trim();
   const normLower = normalizedTranscript.toLowerCase();
 
-  const NON_CUSTOMER_WORDS = /^(maggi|maggie|atta|aata|jeera|chawal|rice|cheeni|sugar|shakkar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel|milk|doodh|bread|butter|biscuit|biscuits|packet|packets|kilo|kg|gram|gm|g|pcs|litre|l|bottle|item|items|samaan|bill|udhaar|udhar|khata|khate)$/i;
+  const NON_CUSTOMER_WORDS = /^(maggi|maggie|atta|aata|jeera|chawal|rice|cheeni|sugar|shakkar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel|milk|doodh|bread|butter|biscuit|biscuits|packet|packets|kilo|kg|gram|gm|g|pcs|litre|l|bottle|bora|carton|box|item|items|samaan|bill|udhaar|udhar|khata|khate|rupaye|rupees|rupay|rupee|rs|inr|ka|ki|ke|aur|and|for|to|of|mein|me|par|pe)$/i;
   const custSuffixMatch = normalizedTranscript.match(
-    /([A-Za-z]+(?:\s+ji)?)\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i,
+    /([A-Za-z]+(?:\s+[A-Za-z]+){0,3})\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i,
   );
   const custPrefixMatch = normalizedTranscript.match(
-    /\b(?:for|to|under|customer)\s+([A-Za-z]+(?:\s+ji)?)\s*$/i,
+    /\b(?:for|to|under|customer)\s+([A-Za-z]+(?:\s+[A-Za-z]+){0,3})\s*$/i,
   );
-  const candidateSuffix = custSuffixMatch?.[1]?.trim();
-  const validSuffixCust =
-    candidateSuffix && !NON_CUSTOMER_WORDS.test(candidateSuffix.replace(/\s+ji$/i, ''))
-      ? candidateSuffix
-      : undefined;
-  const candidatePrefix = custPrefixMatch?.[1]?.trim();
-  const validPrefixCust =
-    candidatePrefix && !NON_CUSTOMER_WORDS.test(candidatePrefix.replace(/\s+ji$/i, ''))
-      ? candidatePrefix
-      : undefined;
+  const cleanCustomerPhrase = (phrase?: string): string | undefined => {
+    if (!phrase) return undefined;
+    const words = phrase.trim().split(/\s+/);
+    while (words.length > 0 && NON_CUSTOMER_WORDS.test(words[0])) {
+      words.shift();
+    }
+    if (!words.length) return undefined;
+    const joined = words.join(' ');
+    if (NON_CUSTOMER_WORDS.test(joined.replace(/\s+ji$/i, ''))) return undefined;
+    return joined;
+  };
+  const validSuffixCust = cleanCustomerPhrase(custSuffixMatch?.[1]);
+  const validPrefixCust = cleanCustomerPhrase(custPrefixMatch?.[1]);
   const rawCust = validSuffixCust || validPrefixCust;
   const customerName = rawCust
     ? rawCust
@@ -1095,8 +1098,9 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   // Strip trailing customer phrase (only if valid customer name) or trailing udhaar action words
   let itemsSection = normalizedTranscript;
   if (validSuffixCust) {
+    const escapedCust = validSuffixCust.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     itemsSection = itemsSection.replace(
-      /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
+      new RegExp(`,?\\s*${escapedCust}\\s+(?:ke\\s+liye|ke\\s+naam(?:\\s+pe)?|ke\\s+udhaar|ke\\s+udhar|ke\\s+khate|ka\\s+bill|ke\\s+bill|ka\\s+udhaar|ka\\s+khata|ki\\s+parchi).*$`, 'i'),
       '',
     );
   }

@@ -22,6 +22,7 @@ __export(supabase_exports, {
   getSupabaseClient: () => getSupabaseClient,
   hydrateDbFromSupabase: () => hydrateDbFromSupabase,
   isSupabaseEnabled: () => isSupabaseEnabled,
+  refreshUsersFromSupabase: () => refreshUsersFromSupabase,
   syncStateToSupabase: () => syncStateToSupabase
 });
 import { createClient } from "@supabase/supabase-js";
@@ -97,6 +98,20 @@ function mapRowToUser(row) {
     onboarded: Boolean(row.onboarded),
     createdAt: String(row.created_at)
   };
+}
+async function refreshUsersFromSupabase(db) {
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    const { data, error } = await client.from("vf_users").select("*");
+    if (error || !data) return;
+    const existingById = new Map(db.users.map((u) => [u.id, u]));
+    for (const row of data) {
+      existingById.set(String(row.id), mapRowToUser(row));
+    }
+    db.users = Array.from(existingById.values());
+  } catch {
+  }
 }
 async function hydrateDbFromSupabase(db) {
   const client = getSupabaseClient();
@@ -1957,24 +1972,34 @@ function fallbackParse(transcript, context) {
   }
   const normalizedTranscript = transcript.replace(/\baue\b/gi, "aur").replace(/₹/g, " rupay ").replace(/\s+/g, " ").trim();
   const normLower = normalizedTranscript.toLowerCase();
-  const NON_CUSTOMER_WORDS = /^(maggi|maggie|atta|aata|jeera|chawal|rice|cheeni|sugar|shakkar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel|milk|doodh|bread|butter|biscuit|biscuits|packet|packets|kilo|kg|gram|gm|g|pcs|litre|l|bottle|item|items|samaan|bill|udhaar|udhar|khata|khate)$/i;
+  const NON_CUSTOMER_WORDS = /^(maggi|maggie|atta|aata|jeera|chawal|rice|cheeni|sugar|shakkar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel|milk|doodh|bread|butter|biscuit|biscuits|packet|packets|kilo|kg|gram|gm|g|pcs|litre|l|bottle|bora|carton|box|item|items|samaan|bill|udhaar|udhar|khata|khate|rupaye|rupees|rupay|rupee|rs|inr|ka|ki|ke|aur|and|for|to|of|mein|me|par|pe)$/i;
   const custSuffixMatch = normalizedTranscript.match(
-    /([A-Za-z]+(?:\s+ji)?)\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i
+    /([A-Za-z]+(?:\s+[A-Za-z]+){0,3})\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i
   );
   const custPrefixMatch = normalizedTranscript.match(
-    /\b(?:for|to|under|customer)\s+([A-Za-z]+(?:\s+ji)?)\s*$/i
+    /\b(?:for|to|under|customer)\s+([A-Za-z]+(?:\s+[A-Za-z]+){0,3})\s*$/i
   );
-  const candidateSuffix = custSuffixMatch?.[1]?.trim();
-  const validSuffixCust = candidateSuffix && !NON_CUSTOMER_WORDS.test(candidateSuffix.replace(/\s+ji$/i, "")) ? candidateSuffix : void 0;
-  const candidatePrefix = custPrefixMatch?.[1]?.trim();
-  const validPrefixCust = candidatePrefix && !NON_CUSTOMER_WORDS.test(candidatePrefix.replace(/\s+ji$/i, "")) ? candidatePrefix : void 0;
+  const cleanCustomerPhrase = (phrase) => {
+    if (!phrase) return void 0;
+    const words = phrase.trim().split(/\s+/);
+    while (words.length > 0 && NON_CUSTOMER_WORDS.test(words[0])) {
+      words.shift();
+    }
+    if (!words.length) return void 0;
+    const joined = words.join(" ");
+    if (NON_CUSTOMER_WORDS.test(joined.replace(/\s+ji$/i, ""))) return void 0;
+    return joined;
+  };
+  const validSuffixCust = cleanCustomerPhrase(custSuffixMatch?.[1]);
+  const validPrefixCust = cleanCustomerPhrase(custPrefixMatch?.[1]);
   const rawCust = validSuffixCust || validPrefixCust;
   const customerName = rawCust ? rawCust.split(/\s+/).map((w) => w.toLowerCase() === "ji" ? "ji" : w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : /\b(udhaar|udhar|khate|credit|baaki|baki)\b/i.test(normLower) ? "Regular Customer" : void 0;
   const isUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(normLower);
   let itemsSection = normalizedTranscript;
   if (validSuffixCust) {
+    const escapedCust = validSuffixCust.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     itemsSection = itemsSection.replace(
-      /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
+      new RegExp(`,?\\s*${escapedCust}\\s+(?:ke\\s+liye|ke\\s+naam(?:\\s+pe)?|ke\\s+udhaar|ke\\s+udhar|ke\\s+khate|ka\\s+bill|ke\\s+bill|ka\\s+udhaar|ka\\s+khata|ki\\s+parchi).*$`, "i"),
       ""
     );
   }
@@ -3301,13 +3326,14 @@ function createApp() {
     saveDb();
     res.json({ user: sanitizeUser(stored) });
   });
-  app2.get("/api/wholesalers/nearby", requireAuth, (req, res) => {
+  app2.get("/api/wholesalers/nearby", requireAuth, async (req, res) => {
     const user = req.user;
     const lat = Number(req.query.lat);
     const lng = Number(req.query.lng);
     const filterType = req.query.type === "shopkeepers" ? "shopkeepers" : "wholesalers";
     const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
     const db = loadDb();
+    await refreshUsersFromSupabase(db);
     const toRad = (deg) => deg * Math.PI / 180;
     const haversineKm = (lat1, lon1, lat2, lon2) => {
       const R = 6371;

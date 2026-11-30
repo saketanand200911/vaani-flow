@@ -93,6 +93,26 @@ function mapRowToUser(row: Record<string, unknown>): StoredUser {
 }
 
 /**
+ * Refreshes only the users table from Supabase so multi-tab / serverless instances
+ * immediately see newly registered or updated wholesalers & shopkeepers.
+ */
+export async function refreshUsersFromSupabase(db: DatabaseState): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    const { data, error } = await client.from('vf_users').select('*');
+    if (error || !data) return;
+    const existingById = new Map(db.users.map((u) => [u.id, u]));
+    for (const row of data) {
+      existingById.set(String(row.id), mapRowToUser(row));
+    }
+    db.users = Array.from(existingById.values());
+  } catch {
+    // Non-fatal: continue with in-memory db.users
+  }
+}
+
+/**
  * Loads all VaaniFlow tables from Supabase into the in-memory DatabaseState.
  * Falls back silently if Supabase is not configured or tables are not created yet.
  */

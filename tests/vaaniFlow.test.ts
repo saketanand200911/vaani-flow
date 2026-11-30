@@ -743,6 +743,20 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.ok(
       nearbyWsData.wholesalers.some((w) => w.businessName === 'Vikram Distributors' && (w.distanceKm ?? 99) <= 5)
     );
+
+    // 23. Multi-word customer/business name ("Gupta Traders") is preserved in Udhaar parsing
+    const guptaRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: '20 bora chawal 24000, Gupta Traders ke khate mein likho' }),
+    });
+    const guptaParsed = (await guptaRes.json()) as {
+      intent: string;
+      data: { customerName?: string; totalAmount?: number };
+    };
+    assert.equal(guptaParsed.intent, 'udhaar');
+    assert.equal(guptaParsed.data.customerName, 'Gupta Traders');
+    assert.equal(guptaParsed.data.totalAmount, 24000);
   } finally {
     server.close();
   }
