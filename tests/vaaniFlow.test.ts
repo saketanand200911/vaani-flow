@@ -113,7 +113,7 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
     subCategory: 'Kirana / Grocery',
     language: 'Hinglish',
   });
-  assert.equal(priceFirstBill.intent, 'udhaar');
+  assert.equal(priceFirstBill.intent, 'bill');
   assert.equal(priceFirstBill.data.customerName, 'Rameshwar');
   assert.equal(priceFirstBill.data.items?.length, 2);
   assert.equal(priceFirstBill.data.items?.[0].name, 'Wheat Flour (Atta)');
@@ -584,6 +584,29 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(delRes.status, 200);
     const delData = (await delRes.json()) as { deleted: boolean };
     assert.equal(delData.deleted, true);
+
+    // 16. Named bill without explicit 'udhaar'/'khate' stays a 'bill' (never auto-udhaar) + Khatabook status switch
+    const namedBillRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: '1 maggi Taliyan ke naam pe' }),
+    });
+    const namedBillParsed = (await namedBillRes.json()) as { intent: string; data: { isUdhaar?: boolean } };
+    assert.equal(namedBillParsed.intent, 'bill');
+    assert.equal(Boolean(namedBillParsed.data.isUdhaar), false);
+
+    const statusSwitchRes = await fetch(`${baseUrl}/api/khata/${credit.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ mode: 'paid_upi' }),
+    });
+    const statusSwitched = (await statusSwitchRes.json()) as {
+      entry: { type: string; paymentMethod?: string; paidAmount?: number; totalAmount: number };
+    };
+    assert.equal(statusSwitchRes.status, 200);
+    assert.equal(statusSwitched.entry.type, 'sale');
+    assert.equal(statusSwitched.entry.paymentMethod, 'upi');
+    assert.equal(statusSwitched.entry.paidAmount, statusSwitched.entry.totalAmount);
   } finally {
     server.close();
   }

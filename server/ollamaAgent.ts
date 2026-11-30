@@ -230,6 +230,11 @@ export async function parseVoiceCommand(
         ) {
           return deterministic;
         }
+        const hasExplicitUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(cleanTranscript);
+        if ((ollamaResult.intent === 'udhaar' || ollamaResult.data?.isUdhaar) && !hasExplicitUdhaar) {
+          ollamaResult.intent = 'bill';
+          if (ollamaResult.data) ollamaResult.data.isUdhaar = false;
+        }
         return ollamaResult;
       }
     } catch {
@@ -905,7 +910,7 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
       ? 'Regular Customer'
       : undefined;
 
-  const isUdhaar = /udhaar|khate|credit|baaki|naam\s+pe/i.test(normLower);
+  const isUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(normLower);
 
   // Strip trailing customer phrase & split space-separated items (e.g. "1 packet maggi 2 kilo shakkar 20 ki")
   const itemsSection = normalizedTranscript

@@ -707,7 +707,8 @@ export function createApp() {
             100,
         ) / 100;
 
-      const isUdhaar = parsed.intent === 'udhaar' || Boolean(parsed.data.isUdhaar);
+      const hasExplicitUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(parsed.transcript || '');
+      const isUdhaar = hasExplicitUdhaar && (parsed.intent === 'udhaar' || Boolean(parsed.data.isUdhaar));
       const entry = {
         id: `kh-${crypto.randomUUID().slice(0, 8)}`,
         userId: ownerId,
@@ -1622,6 +1623,42 @@ export function createApp() {
     if (status) record.status = status;
     saveDb();
     res.json({ request: record });
+  });
+
+  // Switch Khatabook entry type/status (Udhaar / Paid Cash / Paid UPI / Sale)
+  app.patch('/api/khata/:id/status', requireAuth, (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    if (user.staffType === 'staff') {
+      res.status(403).json({ error: 'Only business owners can change entry types.' });
+      return;
+    }
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === ownerId);
+    if (!entry) {
+      res.status(404).json({ error: 'Entry not found' });
+      return;
+    }
+    const { mode } = req.body as { mode?: 'udhaar' | 'paid_cash' | 'paid_upi' | 'sale' };
+    if (mode === 'udhaar') {
+      entry.type = 'udhaar';
+      entry.paidAmount = 0;
+      entry.paymentMethod = 'udhaar';
+    } else if (mode === 'paid_cash') {
+      entry.type = 'sale';
+      entry.paidAmount = entry.totalAmount;
+      entry.paymentMethod = 'cash';
+    } else if (mode === 'paid_upi') {
+      entry.type = 'sale';
+      entry.paidAmount = entry.totalAmount;
+      entry.paymentMethod = 'upi';
+    } else if (mode === 'sale') {
+      entry.type = 'sale';
+      entry.paidAmount = entry.totalAmount;
+      entry.paymentMethod = entry.paymentMethod === 'udhaar' ? 'pending' : entry.paymentMethod || 'pending';
+    }
+    saveDb();
+    res.json({ entry });
   });
 
   // Customer Hyperlocal Portal: Nearby Shops + Live Stock Check + Customer Orders

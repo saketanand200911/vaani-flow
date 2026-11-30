@@ -1309,6 +1309,11 @@ async function parseVoiceCommand(transcript, context) {
         if (ollamaResult.intent === "staff_learn" && (!ollamaResult.data?.answer || ollamaResult.data.answer.trim().length < 30)) {
           return deterministic;
         }
+        const hasExplicitUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(cleanTranscript);
+        if ((ollamaResult.intent === "udhaar" || ollamaResult.data?.isUdhaar) && !hasExplicitUdhaar) {
+          ollamaResult.intent = "bill";
+          if (ollamaResult.data) ollamaResult.data.isUdhaar = false;
+        }
         return ollamaResult;
       }
     } catch {
@@ -1824,7 +1829,7 @@ function fallbackParse(transcript, context) {
   );
   const rawCust = (custSuffixMatch?.[1] || custPrefixMatch?.[1])?.trim();
   const customerName = rawCust ? rawCust.split(/\s+/).map((w) => w.toLowerCase() === "ji" ? "ji" : w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : /udhaar|khate|credit|baaki/i.test(normLower) ? "Regular Customer" : void 0;
-  const isUdhaar = /udhaar|khate|credit|baaki|naam\s+pe/i.test(normLower);
+  const isUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(normLower);
   const itemsSection = normalizedTranscript.replace(
     /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
     ""
@@ -2472,7 +2477,8 @@ function createApp() {
       const gstTotal = Math.round(
         items.reduce((s, i) => s + (i.gstAmount ?? Math.round(i.amount * (i.gstPercent ?? 12) / 100 * 100) / 100), 0) * 100
       ) / 100;
-      const isUdhaar = parsed.intent === "udhaar" || Boolean(parsed.data.isUdhaar);
+      const hasExplicitUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(parsed.transcript || "");
+      const isUdhaar = hasExplicitUdhaar && (parsed.intent === "udhaar" || Boolean(parsed.data.isUdhaar));
       const entry = {
         id: `kh-${crypto3.randomUUID().slice(0, 8)}`,
         userId: ownerId,
@@ -3217,6 +3223,40 @@ function createApp() {
     if (status) record.status = status;
     saveDb();
     res.json({ request: record });
+  });
+  app2.patch("/api/khata/:id/status", requireAuth, (req, res) => {
+    const user = req.user;
+    if (user.staffType === "staff") {
+      res.status(403).json({ error: "Only business owners can change entry types." });
+      return;
+    }
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const entry = db.khata.find((k) => k.id === req.params.id && k.userId === ownerId);
+    if (!entry) {
+      res.status(404).json({ error: "Entry not found" });
+      return;
+    }
+    const { mode } = req.body;
+    if (mode === "udhaar") {
+      entry.type = "udhaar";
+      entry.paidAmount = 0;
+      entry.paymentMethod = "udhaar";
+    } else if (mode === "paid_cash") {
+      entry.type = "sale";
+      entry.paidAmount = entry.totalAmount;
+      entry.paymentMethod = "cash";
+    } else if (mode === "paid_upi") {
+      entry.type = "sale";
+      entry.paidAmount = entry.totalAmount;
+      entry.paymentMethod = "upi";
+    } else if (mode === "sale") {
+      entry.type = "sale";
+      entry.paidAmount = entry.totalAmount;
+      entry.paymentMethod = entry.paymentMethod === "udhaar" ? "pending" : entry.paymentMethod || "pending";
+    }
+    saveDb();
+    res.json({ entry });
   });
   app2.get("/api/customer/shops", requireAuth, (req, res) => {
     const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";

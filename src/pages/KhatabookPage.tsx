@@ -56,6 +56,25 @@ export default function KhatabookPage() {
     }
   }
 
+  async function updateEntryStatus(
+    entryId: string,
+    mode: 'udhaar' | 'paid_cash' | 'paid_upi' | 'sale',
+  ) {
+    setPaymentError('');
+    setSavingPaymentId(entryId);
+    try {
+      await apiFetch(`/api/khata/${entryId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ mode }),
+      });
+      await loadKhata();
+    } catch (error) {
+      setPaymentError((error as Error).message);
+    } finally {
+      setSavingPaymentId(null);
+    }
+  }
+
   useEffect(() => {
     loadKhata();
     const handler = () => loadKhata();
@@ -166,6 +185,33 @@ export default function KhatabookPage() {
                   >
                     {k.type}
                   </span>
+                  {user.staffType !== 'staff' && (
+                    <select
+                      aria-label={`Change status for ${k.customerName || 'entry'}`}
+                      disabled={savingPaymentId === k.id}
+                      value={
+                        k.type === 'udhaar'
+                          ? 'udhaar'
+                          : k.paymentMethod === 'cash'
+                            ? 'paid_cash'
+                            : k.paymentMethod === 'upi'
+                              ? 'paid_upi'
+                              : 'sale'
+                      }
+                      onChange={(e) =>
+                        void updateEntryStatus(
+                          k.id,
+                          e.target.value as 'udhaar' | 'paid_cash' | 'paid_upi' | 'sale',
+                        )
+                      }
+                      className="rounded-lg border border-[#DFD4C7] bg-[#F5F1EA] px-2 py-0.5 text-[10px] font-bold text-[#292820]"
+                    >
+                      <option value="sale">Sale</option>
+                      <option value="paid_cash">Paid (Cash)</option>
+                      <option value="paid_upi">Paid (UPI)</option>
+                      <option value="udhaar">Udhaar</option>
+                    </select>
+                  )}
                   <span className="font-bold text-[#292820]">{k.customerName || 'Walk-in'}</span>
                 </div>
                 <span className="text-[11px] font-medium text-[#77736B]">{k.date}</span>
@@ -247,13 +293,42 @@ export default function KhatabookPage() {
                     <tr key={k.id} className="hover:bg-[#F7F8F5]">
                       <td className="py-3 pr-3 font-medium text-[#777F77]">{k.date}</td>
                       <td className="py-3 pr-3">
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-bold uppercase ${
-                            k.type === 'udhaar' ? 'bg-amber-100 text-amber-800' : 'bg-[#DCE9DD] text-[#294B38]'
-                          }`}
-                        >
-                          {k.type}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-bold uppercase ${
+                              k.type === 'udhaar' ? 'bg-amber-100 text-amber-800' : 'bg-[#DCE9DD] text-[#294B38]'
+                            }`}
+                          >
+                            {k.type}
+                          </span>
+                          {user.staffType !== 'staff' && (
+                            <select
+                              aria-label={`Change type for ${k.customerName || 'entry'}`}
+                              disabled={savingPaymentId === k.id}
+                              value={
+                                k.type === 'udhaar'
+                                  ? 'udhaar'
+                                  : k.paymentMethod === 'cash'
+                                    ? 'paid_cash'
+                                    : k.paymentMethod === 'upi'
+                                      ? 'paid_upi'
+                                      : 'sale'
+                              }
+                              onChange={(e) =>
+                                void updateEntryStatus(
+                                  k.id,
+                                  e.target.value as 'udhaar' | 'paid_cash' | 'paid_upi' | 'sale',
+                                )
+                              }
+                              className="rounded-lg border border-[#DFD4C7] bg-[#F5F1EA] px-1.5 py-0.5 text-[11px] font-semibold text-[#292820]"
+                            >
+                              <option value="sale">Sale</option>
+                              <option value="paid_cash">Paid (Cash)</option>
+                              <option value="paid_upi">Paid (UPI)</option>
+                              <option value="udhaar">Udhaar</option>
+                            </select>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 pr-3 font-semibold text-[#202820]">{k.customerName}</td>
                       <td className="py-3 pr-3 text-[#777F77]">
