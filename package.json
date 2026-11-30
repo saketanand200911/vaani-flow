@@ -12,7 +12,9 @@
     "build:vercel": "npm run build && npx esbuild server/vercelEntry.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.mjs",
     "start": "NODE_ENV=production npx tsx server/index.ts",
     "test": "npx tsx --test tests/*.test.ts",
-    "train:ollama": "node scripts/trainOllama.mjs"
+    "train:ollama": "node scripts/trainOllama.mjs",
+    "desktop": "electron desktop/main.cjs",
+    "desktop:local": "VAANI_DESKTOP_LOCAL=1 electron desktop/main.cjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",
@@ -40,6 +42,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "electron": "^45.5.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "tsx": "^4.19.2",
