@@ -624,29 +624,74 @@ export default function LandingPage() {
                   <Download className="h-4 w-4" /> Install App Now
                 </button>
                 <a
-                  href="https://github.com/saketanand200911/vaani-flow/releases"
+                  href="https://github.com/saketanand200911/vaani-flow/releases/latest/download/VaaniFlow-Android.apk"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl border border-[#294B38] bg-white px-4 py-2.5 text-xs font-bold text-[#294B38] hover:bg-[#DCE9DD]/40"
                 >
-                  <Laptop className="h-4 w-4" /> Native Desktop (.dmg / .exe)
+                  <Smartphone className="h-4 w-4" /> Download Android APK
+                </a>
+                <a
+                  href="https://github.com/saketanand200911/vaani-flow/releases"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl border border-[#B7A394] bg-[#F5F1EA] px-4 py-2.5 text-xs font-bold text-[#292820] hover:bg-[#EAE0D4]"
+                >
+                  <Laptop className="h-4 w-4" /> Desktop (.dmg / .exe)
                 </a>
               </div>
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
-                { os: 'Android', icon: Smartphone, hint: 'Chrome -> Install App (Zero browser bar)' },
-                { os: 'iOS (iPhone/iPad)', icon: Smartphone, hint: 'Safari -> Share (↑) -> Add to Home Screen' },
-                { os: 'macOS', icon: Laptop, hint: 'Chrome Install App or Native .dmg' },
-                { os: 'Windows', icon: Laptop, hint: 'Chrome/Edge Install App or Native .exe' },
-                { os: 'Linux', icon: Laptop, hint: 'Chrome Install App or Native .AppImage' },
+                {
+                  os: 'Android (.apk)',
+                  icon: Smartphone,
+                  hint: 'Download APK or Chrome -> Install App',
+                  href: 'https://github.com/saketanand200911/vaani-flow/releases/latest/download/VaaniFlow-Android.apk',
+                },
+                {
+                  os: 'iOS (iPhone/iPad)',
+                  icon: Smartphone,
+                  hint: 'Safari -> Share (↑) -> Add to Home Screen',
+                  href: null,
+                },
+                {
+                  os: 'macOS',
+                  icon: Laptop,
+                  hint: 'Chrome Install App or Native .dmg',
+                  href: null,
+                },
+                {
+                  os: 'Windows',
+                  icon: Laptop,
+                  hint: 'Chrome/Edge Install App or Native .exe',
+                  href: null,
+                },
+                {
+                  os: 'Linux',
+                  icon: Laptop,
+                  hint: 'Chrome Install App or Native .AppImage',
+                  href: null,
+                },
               ].map((p) => (
-                <div key={p.os} className="rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3.5 text-xs">
-                  <div className="flex items-center gap-2 font-bold text-[#292820]">
-                    <p.icon className="h-4 w-4 text-[#294B38]" /> {p.os}
+                <div key={p.os} className="flex flex-col justify-between rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3.5 text-xs">
+                  <div>
+                    <div className="flex items-center gap-2 font-bold text-[#292820]">
+                      <p.icon className="h-4 w-4 text-[#294B38]" /> {p.os}
+                    </div>
+                    <div className="mt-1 text-[11px] text-[#77736B]">{p.hint}</div>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#77736B]">{p.hint}</div>
+                  {p.href && (
+                    <a
+                      href={p.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2.5 inline-flex items-center justify-center gap-1 rounded-lg bg-[#294B38] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#203D2D]"
+                    >
+                      <Download className="h-3 w-3" /> Download APK
+                    </a>
+                  )}
                 </div>
               ))}
             </div>

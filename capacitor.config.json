@@ -1,0 +1,9 @@
+{
+  "appId": "in.vaaniflow.app",
+  "appName": "VaaniFlow",
+  "webDir": "dist",
+  "server": {
+    "url": "https://vaani-flow-theta.vercel.app",
+    "cleartext": false
+  }
+}
