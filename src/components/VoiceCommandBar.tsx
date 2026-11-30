@@ -5,7 +5,7 @@ import type { KhataEntry, SupportedLanguage, UserRole, VoiceParseResult, Wholesa
 import UpiPaymentQr from './UpiPaymentQr';
 import { downloadWholesalerOrderPdf } from '../utils/pdfGenerator';
 import { applyVoiceEditToPreview, recalculatePreviewTotals } from '../utils/voicePreviewEditor';
-import { TRADE_PRESETS } from '../../shared/tradeConfig';
+import { getVoiceExamplesForTrade } from '../../shared/tradeConfig';
 import { apiFetch } from '../api/client';
 import { useSpeechInput } from '../voice/useSpeechInput';
 import { useAuth } from '../context/AuthContext';
@@ -39,7 +39,7 @@ export default function VoiceCommandBar({
 
   const { listening, speaking, startListening, stopListening, speakText, error } =
     useSpeechInput(language);
-  const examples = TRADE_PRESETS[role].voiceExamples;
+  const examples = getVoiceExamplesForTrade(role, user?.subCategory);
 
   const orbState: VoiceOrbState = listening
     ? 'listening'
@@ -70,10 +70,11 @@ export default function VoiceCommandBar({
 
     setParsing(true);
     setStatusMsg(null);
+    setSavedBill(null);
     try {
       const res = await apiFetch<VoiceParseResult>('/api/voice/parse', {
         method: 'POST',
-        body: JSON.stringify({ transcript: text, mode: 'workspace' }),
+        body: JSON.stringify({ transcript: text, mode: 'workspace', language }),
       });
       if (res.intent === 'navigate' && res.data.route) {
         setStatusMsg(res.englishSummary);

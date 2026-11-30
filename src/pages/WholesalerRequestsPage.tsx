@@ -21,6 +21,39 @@ export default function WholesalerRequestsPage() {
     loadRequests();
   }, [loadRequests]);
 
+  useEffect(() => {
+    if (
+      user &&
+      user.role === 'wholesaler' &&
+      user.discoverable !== false &&
+      (typeof user.latitude !== 'number' || typeof user.longitude !== 'number') &&
+      navigator.geolocation
+    ) {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const locRes = await apiFetch<{ user: UserProfile }>('/api/location', {
+              method: 'PUT',
+              body: JSON.stringify({
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+                locationShared: true,
+              }),
+            });
+            updateUser(locRes.user);
+            setLocMsg('Location automatically shared! Shopkeepers within 5 km can now find you.');
+          } catch {
+            // Silent fallback: user can still click Reveal Shop Location manually
+          }
+        },
+        () => {
+          // Permission denied or unavailable; manual button remains available
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+  }, [user?.id, user?.role, user?.discoverable, user?.latitude, user?.longitude, updateUser]);
+
   if (!user) return null;
 
   function revealWholesalerLocation() {

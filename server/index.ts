@@ -633,12 +633,13 @@ export function createApp() {
     res.json({ token, user: sanitizeUser(user) });
   });
 
-  // Core Multilingual Voice Engine (Ollama + Fallback)
+  // Core Multilingual Voice Engine (Gemini + Ollama + Fallback)
   app.post('/api/voice/parse', requireAuth, async (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { transcript, mode } = req.body as {
+    const { transcript, mode, language } = req.body as {
       transcript?: string;
       mode?: 'workspace' | 'onboarding' | 'staff_learn';
+      language?: SupportedLanguage;
     };
 
     if (!transcript || !transcript.trim()) {
@@ -662,7 +663,7 @@ export function createApp() {
       role: owner.role,
       staffType: user.staffType,
       subCategory: owner.subCategory,
-      language: user.language,
+      language: language || user.language,
       mode: mode ?? 'workspace',
       sops: userSops,
       userName: user.name,
@@ -1522,12 +1523,10 @@ export function createApp() {
         if (filterType === 'wholesalers') {
           if (u.role !== 'wholesaler') return false;
           if (hasCoords && typeof u.latitude === 'number' && typeof u.longitude === 'number') {
-            if (haversineKm(lat, lng, u.latitude, u.longitude) > 5) return false;
+            return haversineKm(lat, lng, u.latitude, u.longitude) <= 5;
           }
-          const wCat = (u.subCategory || '').toLowerCase();
-          if (!userCat || wCat === userCat) return true;
-          if (isGroceryLike && /kirana|grocery|fmcg|general|wholesale/i.test(wCat)) return true;
-          return wCat.includes(userCat) || userCat.includes(wCat);
+          // Show discoverable wholesalers within 5km (or if location not pinned yet)
+          return true;
         }
         // Nearby Shopkeepers within 3 km radius
         if (u.role !== 'shopkeeper') return false;

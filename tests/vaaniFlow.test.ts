@@ -684,6 +684,65 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     const priceQ = (await priceQRes.json()) as { intent: string; data: { answer?: string } };
     assert.equal(priceQ.intent, 'staff_learn');
     assert.match(priceQ.data.answer || '', /₹15/);
+
+    // 21. Voice language override in /api/voice/parse respects requested language
+    const langEnRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        transcript: 'How to log udhaar?',
+        mode: 'workspace',
+        language: 'English',
+      }),
+    });
+    const langEn = (await langEnRes.json()) as { intent: string; data: { answer?: string } };
+    assert.equal(langEn.intent, 'staff_learn');
+    assert.match(langEn.data.answer || '', /Tap the mic|Confirm & Save|Khatabook/i);
+
+    // 22. Wholesaler within 5 km appears in shopkeeper's nearby wholesalers regardless of subCategory
+    const wsRegRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Vikram Wholesale',
+        phone: '9888777666',
+        password: 'secret',
+        businessName: 'Vikram Distributors',
+      }),
+    });
+    assert.equal(wsRegRes.status, 201);
+    const { token: wsToken } = (await wsRegRes.json()) as { token: string };
+
+    await fetch(`${baseUrl}/api/onboarding`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${wsToken}` },
+      body: JSON.stringify({
+        role: 'wholesaler',
+        staffType: 'owner',
+        subCategory: 'Electrical & Hardware',
+        language: 'Hinglish',
+      }),
+    });
+
+    await fetch(`${baseUrl}/api/location`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${wsToken}` },
+      body: JSON.stringify({
+        latitude: 28.6145,
+        longitude: 77.2095,
+        locationShared: true,
+      }),
+    });
+
+    const nearbyWsRes = await fetch(`${baseUrl}/api/wholesalers/nearby?type=wholesalers&lat=28.6139&lng=77.209`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const nearbyWsData = (await nearbyWsRes.json()) as {
+      wholesalers: Array<{ businessName: string; distanceKm?: number }>;
+    };
+    assert.ok(
+      nearbyWsData.wholesalers.some((w) => w.businessName === 'Vikram Distributors' && (w.distanceKm ?? 99) <= 5)
+    );
   } finally {
     server.close();
   }

@@ -2062,8 +2062,23 @@ function fallbackParse(transcript, context) {
 var TRADE_PRESETS = {
   shopkeeper: {
     role: "shopkeeper",
-    label: "Shopkeeper",
-    subCategories: ["Kirana / Grocery", "Hardware", "Medical / Chemist", "Electronics", "Garments", "General Store"],
+    label: "Shop / Small Business",
+    subCategories: [
+      "Kirana / Grocery",
+      "Restaurant / Cafe / Dhaba",
+      "Bakery & Sweet Shop",
+      "Tea Stall / Fast Food",
+      "Salon & Parlour",
+      "Tailor & Boutique",
+      "Hardware & Paint",
+      "Medical / Chemist",
+      "Electronics & Mobile Repair",
+      "Stationery & Book Store",
+      "Dairy & Milk Booth",
+      "Fruits & Vegetables",
+      "Garments & Footwear",
+      "General Store"
+    ],
     defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
     voiceExamples: [
       "2 kilo aata 80 rupaye, 250g jeera 90, Rameshwar ke udhaar mein daal do",
@@ -2074,8 +2089,17 @@ var TRADE_PRESETS = {
   },
   wholesaler: {
     role: "wholesaler",
-    label: "Wholesaler",
-    subCategories: ["FMCG Distributor", "Grain & Pulses", "Hardware & Plumbing", "Pharma Wholesale", "Textiles"],
+    label: "Wholesaler / Distributor",
+    subCategories: [
+      "FMCG & Kirana Distributor",
+      "Restaurant & HoReCa Supply",
+      "Grain, Pulses & Oil",
+      "Fruits & Veg Mandi",
+      "Hardware & Plumbing",
+      "Pharma Wholesale",
+      "Electronics & Spare Parts",
+      "Textiles & Garments"
+    ],
     defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
     voiceExamples: [
       "20 bora chawal 24000, Gupta Traders ke khate mein likho",
@@ -2085,8 +2109,19 @@ var TRADE_PRESETS = {
   },
   field_worker: {
     role: "field_worker",
-    label: "Field Worker",
-    subCategories: ["AC / Appliance Mechanic", "Electrician", "Plumber", "Carpenter", "Painter", "Site Contractor"],
+    label: "Mechanic / Repair / Field",
+    subCategories: [
+      "AC / Appliance Mechanic",
+      "Auto / Bike Mechanic",
+      "Mobile & Laptop Repair",
+      "Electrician",
+      "Plumber",
+      "Carpenter",
+      "Painter",
+      "Site Contractor",
+      "Welder & Fabrication",
+      "Home Cleaning & Pest Control"
+    ],
     defaultModules: ["site_materials", "field_invoice", "calculator", "staff_learning"],
     voiceExamples: [
       "Andheri site pe 2 copper pipe aur 1 capacitor kal mangwana hai",
@@ -2578,7 +2613,7 @@ function createApp() {
   });
   app2.post("/api/voice/parse", requireAuth, async (req, res) => {
     const user = req.user;
-    const { transcript, mode } = req.body;
+    const { transcript, mode, language } = req.body;
     if (!transcript || !transcript.trim()) {
       res.status(400).json({ error: "Transcript is required." });
       return;
@@ -2594,7 +2629,7 @@ function createApp() {
       role: owner.role,
       staffType: user.staffType,
       subCategory: owner.subCategory,
-      language: user.language,
+      language: language || user.language,
       mode: mode ?? "workspace",
       sops: userSops,
       userName: user.name,
@@ -3294,12 +3329,9 @@ function createApp() {
       if (filterType === "wholesalers") {
         if (u.role !== "wholesaler") return false;
         if (hasCoords && typeof u.latitude === "number" && typeof u.longitude === "number") {
-          if (haversineKm(lat, lng, u.latitude, u.longitude) > 5) return false;
+          return haversineKm(lat, lng, u.latitude, u.longitude) <= 5;
         }
-        const wCat = (u.subCategory || "").toLowerCase();
-        if (!userCat || wCat === userCat) return true;
-        if (isGroceryLike && /kirana|grocery|fmcg|general|wholesale/i.test(wCat)) return true;
-        return wCat.includes(userCat) || userCat.includes(wCat);
+        return true;
       }
       if (u.role !== "shopkeeper") return false;
       if (hasCoords && typeof u.latitude === "number" && typeof u.longitude === "number") {

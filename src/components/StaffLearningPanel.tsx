@@ -34,7 +34,7 @@ export default function StaffLearningPanel({ language, sops, onRefresh }: Props)
     try {
       const res = await apiFetch<VoiceParseResult>('/api/voice/parse', {
         method: 'POST',
-        body: JSON.stringify({ transcript: query, mode: 'staff_learn' }),
+        body: JSON.stringify({ transcript: query, mode: 'staff_learn', language }),
       });
       const reply = res.data.answer || res.englishSummary;
       setAnswer(reply);

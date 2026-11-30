@@ -164,29 +164,25 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     const voices = window.speechSynthesis.getVoices();
     if (!voices.length) return null;
 
-    // Prefer warm, natural Indian/neural voices over robotic defaults
-    const preferredNames = [
-      'Google हिन्दी',
-      'Microsoft Prabhat',
-      'Microsoft Neerja',
-      'Rishi',
-      'Veena',
-      'Lekha',
-      'Google UK English Male',
-      'Daniel',
-    ];
+    const langLower = targetLang.toLowerCase();
+    const langPrefix = langLower.split('-')[0];
+
+    // 1. Always match the user's selected language first!
+    const exactOnline = voices.find((v) => v.lang.toLowerCase() === langLower && !v.localService);
+    if (exactOnline) return exactOnline;
+    const exactAny = voices.find((v) => v.lang.toLowerCase() === langLower);
+    if (exactAny) return exactAny;
+    const prefixMatch = voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+    if (prefixMatch) return prefixMatch;
+
+    // 2. Fallback to natural Indian/English voices only if exact language isn't installed
+    const preferredNames = ['Rishi', 'Veena', 'Lekha', 'Google हिन्दी', 'Microsoft Neerja', 'Daniel'];
     for (const name of preferredNames) {
       const match = voices.find((v) => v.name.includes(name));
       if (match) return match;
     }
 
-    const langPrefix = targetLang.split('-')[0].toLowerCase();
-    return (
-      voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase() && !v.localService) ||
-      voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
-      voices[0]
-    );
+    return voices.find((v) => v.lang.toLowerCase() === 'en-in') || voices[0];
   }
 
   function speakText(text: string) {

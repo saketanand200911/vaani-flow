@@ -221,7 +221,7 @@ export default function FloatingVoiceOrb({
       try {
         const parsed = await apiFetch<VoiceParseResult>('/api/voice/parse', {
           method: 'POST',
-          body: JSON.stringify({ transcript: text, mode: 'workspace' }),
+          body: JSON.stringify({ transcript: text, mode: 'workspace', language: voiceLang }),
         });
 
         if (
