@@ -626,17 +626,53 @@ export default function LandingPage() {
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
-                { os: 'Android', icon: Smartphone, hint: 'Chrome -> Install App / Add to Home Screen' },
-                { os: 'iOS (iPhone/iPad)', icon: Smartphone, hint: 'Safari -> Share (↑) -> Add to Home Screen' },
-                { os: 'macOS', icon: Laptop, hint: 'Chrome / Edge / Safari -> Add to Dock' },
-                { os: 'Windows', icon: Laptop, hint: 'Chrome / Edge -> Install VaaniFlow App' },
-                { os: 'Linux', icon: Laptop, hint: 'Chrome / Chromium -> Install App' },
+                {
+                  os: 'Android',
+                  icon: Smartphone,
+                  hint: 'Chrome -> Install App / Add to Home Screen',
+                  href: null,
+                },
+                {
+                  os: 'iOS (iPhone/iPad)',
+                  icon: Smartphone,
+                  hint: 'Safari -> Share (↑) -> Add to Home Screen',
+                  href: null,
+                },
+                {
+                  os: 'macOS',
+                  icon: Laptop,
+                  hint: 'Download Mac App Launcher (or npm run desktop)',
+                  href: '/downloads/VaaniFlow-Mac.command',
+                },
+                {
+                  os: 'Windows',
+                  icon: Laptop,
+                  hint: 'Download Windows App Launcher (.bat)',
+                  href: '/downloads/VaaniFlow-Windows.bat',
+                },
+                {
+                  os: 'Linux',
+                  icon: Laptop,
+                  hint: 'Download Linux App Launcher (.sh)',
+                  href: '/downloads/VaaniFlow-Linux.sh',
+                },
               ].map((p) => (
-                <div key={p.os} className="rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3.5 text-xs">
-                  <div className="flex items-center gap-2 font-bold text-[#292820]">
-                    <p.icon className="h-4 w-4 text-[#294B38]" /> {p.os}
+                <div key={p.os} className="flex flex-col justify-between rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3.5 text-xs">
+                  <div>
+                    <div className="flex items-center gap-2 font-bold text-[#292820]">
+                      <p.icon className="h-4 w-4 text-[#294B38]" /> {p.os}
+                    </div>
+                    <div className="mt-1 text-[11px] text-[#77736B]">{p.hint}</div>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#77736B]">{p.hint}</div>
+                  {p.href && (
+                    <a
+                      href={p.href}
+                      download
+                      className="mt-2.5 inline-flex items-center justify-center gap-1 rounded-lg bg-[#294B38] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#203D2D]"
+                    >
+                      <Download className="h-3 w-3" /> Download
+                    </a>
+                  )}
                 </div>
               ))}
             </div>
