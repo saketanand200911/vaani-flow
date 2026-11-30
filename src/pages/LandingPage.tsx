@@ -7,12 +7,15 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
+  Download,
   FileText,
   GraduationCap,
+  Laptop,
   Menu,
   Mic,
   MicOff,
   Package,
+  Smartphone,
   Store,
   Truck,
   Volume2,
@@ -569,7 +572,7 @@ export default function LandingPage() {
               Ready to run your business by voice?
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-[#77736B] sm:text-base">
-              Start free with voice-guided onboarding tailored to your shop, warehouse, or field team.
+              Start free with voice-guided onboarding tailored to your shop, warehouse, restaurant, customer portal, or field team.
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
               <MagneticWrap strength={5}>
@@ -586,6 +589,56 @@ export default function LandingPage() {
               >
                 Explore Live Demo
               </Link>
+            </div>
+          </div>
+
+          {/* Cross-Platform App Download / Offline Install Section */}
+          <div id="download-app" className="vf-card mt-10 p-6 sm:p-9">
+            <div className="flex flex-col justify-between gap-4 border-b border-[#DFD4C7] pb-5 sm:flex-row sm:items-center">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCE9DD] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#294B38]">
+                  <Download className="h-3.5 w-3.5" /> Offline-Ready App
+                </span>
+                <h2 className="mt-2 text-xl font-extrabold text-[#292820] sm:text-2xl">
+                  Install VaaniFlow App on Any Device
+                </h2>
+                <p className="mt-1 text-xs text-[#77736B] sm:text-sm">
+                  Works on Android, iOS, macOS, Windows &amp; Linux — and keeps working offline after login with automatic cloud sync.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const evt = (window as unknown as { __vfInstallPrompt?: { prompt: () => void } }).__vfInstallPrompt;
+                  if (evt) {
+                    evt.prompt();
+                  } else {
+                    alert(
+                      'To install VaaniFlow App:\n• Android / Windows / Linux / macOS (Chrome/Edge): Tap browser menu (⋮) -> "Install VaaniFlow App"\n• iPhone / iPad (Safari): Tap Share (↑) -> "Add to Home Screen"',
+                    );
+                  }
+                }}
+                className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[#294B38] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#203D2D]"
+              >
+                <Download className="h-4 w-4" /> Install App Now
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {[
+                { os: 'Android', icon: Smartphone, hint: 'Chrome -> Install App / Add to Home Screen' },
+                { os: 'iOS (iPhone/iPad)', icon: Smartphone, hint: 'Safari -> Share (↑) -> Add to Home Screen' },
+                { os: 'macOS', icon: Laptop, hint: 'Chrome / Edge / Safari -> Add to Dock' },
+                { os: 'Windows', icon: Laptop, hint: 'Chrome / Edge -> Install VaaniFlow App' },
+                { os: 'Linux', icon: Laptop, hint: 'Chrome / Chromium -> Install App' },
+              ].map((p) => (
+                <div key={p.os} className="rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3.5 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-[#292820]">
+                    <p.icon className="h-4 w-4 text-[#294B38]" /> {p.os}
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#77736B]">{p.hint}</div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

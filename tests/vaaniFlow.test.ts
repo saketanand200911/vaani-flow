@@ -530,6 +530,46 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(pfpRes.status, 200);
     assert.equal(pfpData.user.avatarUrl, 'data:image/jpeg;base64,/9j/4AAQ');
     assert.equal(pfpData.user.discoverable, false);
+
+    // 14. Customer Hyperlocal Portal: check nearby shops & live stock, place order, shopkeeper completes
+    const custRegRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Local Customer',
+        phone: '9812345670',
+        password: 'password123',
+        businessName: 'Home Buyer',
+      }),
+    });
+    const custReg = (await custRegRes.json()) as { token: string };
+    await fetch(`${baseUrl}/api/onboarding`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${custReg.token}` },
+      body: JSON.stringify({ role: 'customer', subCategory: 'Daily Grocery & Essentials' }),
+    });
+
+    const shopsRes = await fetch(`${baseUrl}/api/customer/shops?q=Atta&lat=28.6139&lng=77.209`, {
+      headers: { Authorization: `Bearer ${custReg.token}` },
+    });
+    const shopsData = (await shopsRes.json()) as {
+      shops: Array<{ id: string; matchingItems: Array<{ name: string; sellPrice: number; inStock: boolean }> }>;
+    };
+    assert.ok(shopsData.shops.length >= 1);
+    const targetCustShop = shopsData.shops[0];
+    assert.ok(targetCustShop.matchingItems.some((m) => m.inStock));
+
+    const custOrderRes = await fetch(`${baseUrl}/api/customer/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${custReg.token}` },
+      body: JSON.stringify({
+        shopkeeperId: targetCustShop.id,
+        items: [{ name: targetCustShop.matchingItems[0].name, qty: 2, unit: 'kg', rate: targetCustShop.matchingItems[0].sellPrice }],
+        deliveryType: 'pickup',
+        paymentMethod: 'cash',
+      }),
+    });
+    assert.equal(custOrderRes.status, 201);
   } finally {
     server.close();
   }

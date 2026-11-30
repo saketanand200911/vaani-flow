@@ -1,4 +1,4 @@
-export type UserRole = 'shopkeeper' | 'wholesaler' | 'field_worker';
+export type UserRole = 'shopkeeper' | 'wholesaler' | 'field_worker' | 'customer';
 export type StaffType = 'owner' | 'staff';
 
 export type ModuleId =
@@ -80,6 +80,30 @@ export interface WholesalerRequest {
   wholesalerBusiness: string;
   message: string;
   status: 'pending' | 'accepted' | 'completed';
+  createdAt: string;
+}
+
+export interface CustomerOrderItem {
+  name: string;
+  qty: number;
+  unit: string;
+  rate: number;
+  amount: number;
+}
+
+export interface CustomerOrder {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerPhone?: string;
+  shopkeeperId: string;
+  shopkeeperBusiness: string;
+  items: CustomerOrderItem[];
+  totalAmount: number;
+  deliveryType: 'pickup' | 'delivery';
+  paymentMethod: 'cash' | 'upi';
+  notes?: string;
+  status: 'pending' | 'accepted' | 'ready' | 'completed';
   createdAt: string;
 }
 

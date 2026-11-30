@@ -656,7 +656,8 @@ function createSeedState() {
       }
     ],
     wholesalerOrders: [],
-    wholesalerRequests: []
+    wholesalerRequests: [],
+    customerOrders: []
   };
 }
 var memoryState = null;
@@ -671,6 +672,7 @@ function loadDb() {
       if (!parsed.ipSessions) parsed.ipSessions = {};
       if (!parsed.wholesalerOrders) parsed.wholesalerOrders = [];
       if (!parsed.wholesalerRequests) parsed.wholesalerRequests = [];
+      if (!parsed.customerOrders) parsed.customerOrders = [];
       memoryState = parsed;
       return memoryState;
     } catch {
@@ -1897,6 +1899,16 @@ var TRADE_PRESETS = {
       "Andheri site pe 2 copper pipe aur 1 capacitor kal mangwana hai",
       "Mr Sharma ke ghar AC gas refill 1500, capacitor 600, service charge 400",
       "AC gas refill ke safety steps kya hain?"
+    ]
+  },
+  customer: {
+    role: "customer",
+    label: "Customer (Shop Nearby)",
+    subCategories: ["Daily Grocery & Essentials", "Pharmacy & Health", "Food & Beverages", "Home & Hardware"],
+    defaultModules: ["calculator"],
+    voiceExamples: [
+      "Aas paas 2 packet Maggi kis dukaan pe milega?",
+      "1 kilo atta aur 1 litre tel order karo"
     ]
   }
 };
@@ -3128,6 +3140,152 @@ function createApp() {
     if (status) record.status = status;
     saveDb();
     res.json({ request: record });
+  });
+  app2.get("/api/customer/shops", requireAuth, (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+    const db = loadDb();
+    const toRad = (deg) => deg * Math.PI / 180;
+    const haversineKm = (lat1, lon1, lat2, lon2) => {
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+    };
+    const shops = db.users.filter((u) => {
+      if (u.role !== "shopkeeper" || u.discoverable === false) return false;
+      if (hasCoords && typeof u.latitude === "number" && typeof u.longitude === "number") {
+        return haversineKm(lat, lng, u.latitude, u.longitude) <= 5;
+      }
+      return true;
+    }).map((u) => {
+      const shopInventory = db.inventory.filter((inv) => inv.userId === u.id);
+      const matchingItems = q ? shopInventory.filter((inv) => inv.name.toLowerCase().includes(q)) : shopInventory.slice(0, 8);
+      const distanceKm = hasCoords && typeof u.latitude === "number" && typeof u.longitude === "number" ? haversineKm(lat, lng, u.latitude, u.longitude) : null;
+      return {
+        id: u.id,
+        businessName: u.businessName,
+        ownerName: u.name,
+        subCategory: u.subCategory,
+        address: u.address,
+        phone: u.phone,
+        latitude: u.latitude,
+        longitude: u.longitude,
+        distanceKm,
+        matchingItems: matchingItems.map((it) => ({
+          id: it.id,
+          name: it.name,
+          stock: it.stock,
+          unit: it.unit,
+          sellPrice: it.sellPrice,
+          inStock: it.stock > 0
+        }))
+      };
+    }).sort((a, b) => {
+      const aInStock = a.matchingItems.some((m) => m.inStock) ? 0 : 1;
+      const bInStock = b.matchingItems.some((m) => m.inStock) ? 0 : 1;
+      if (aInStock !== bInStock) return aInStock - bInStock;
+      return (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999);
+    });
+    res.json({ shops });
+  });
+  app2.post("/api/customer/orders", requireAuth, (req, res) => {
+    const user = req.user;
+    const { shopkeeperId, items, deliveryType, paymentMethod, notes } = req.body;
+    if (!shopkeeperId || !items || items.length === 0) {
+      res.status(400).json({ error: "Shop and at least one item are required." });
+      return;
+    }
+    const db = loadDb();
+    const shop = db.users.find((u) => u.id === shopkeeperId && u.role === "shopkeeper");
+    if (!shop) {
+      res.status(404).json({ error: "Shop not found." });
+      return;
+    }
+    const lineItems = items.map((it) => {
+      const qty = Math.max(1, Number(it.qty) || 1);
+      const rate = Math.max(0, Number(it.rate) || 0);
+      return {
+        name: it.name,
+        qty,
+        unit: it.unit || "pcs",
+        rate,
+        amount: Math.round(qty * rate * 100) / 100
+      };
+    });
+    const totalAmount = Math.round(lineItems.reduce((s, i) => s + i.amount, 0) * 100) / 100;
+    const order = {
+      id: `co-${crypto3.randomUUID().slice(0, 8)}`,
+      customerId: user.id,
+      customerName: user.name,
+      customerPhone: user.phone,
+      shopkeeperId: shop.id,
+      shopkeeperBusiness: shop.businessName,
+      items: lineItems,
+      totalAmount,
+      deliveryType: deliveryType || "pickup",
+      paymentMethod: paymentMethod || "cash",
+      notes: notes?.trim() || void 0,
+      status: "pending",
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db.customerOrders.unshift(order);
+    saveDb();
+    res.status(201).json({ order });
+  });
+  app2.get("/api/customer/orders", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const orders = user.role === "customer" ? db.customerOrders.filter((o) => o.customerId === user.id) : db.customerOrders.filter((o) => o.shopkeeperId === ownerId);
+    res.json({ orders });
+  });
+  app2.patch("/api/customer/orders/:id", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    const ownerId = getEffectiveBusinessOwnerId(db, user);
+    const order = db.customerOrders.find(
+      (o) => o.id === req.params.id && o.shopkeeperId === ownerId
+    );
+    if (!order) {
+      res.status(404).json({ error: "Customer order not found." });
+      return;
+    }
+    const { status } = req.body;
+    const prevStatus = order.status;
+    if (status) order.status = status;
+    if (status === "completed" && prevStatus !== "completed") {
+      let totalCost = 0;
+      for (const it of order.items) {
+        const inv = db.inventory.find(
+          (i) => i.userId === ownerId && i.name.toLowerCase() === it.name.toLowerCase()
+        );
+        if (inv) {
+          inv.stock = Math.max(0, inv.stock - it.qty);
+          inv.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          totalCost += inv.costPrice * it.qty;
+        }
+      }
+      db.khata.unshift({
+        id: `kh-${crypto3.randomUUID().slice(0, 8)}`,
+        userId: ownerId,
+        type: "sale",
+        customerName: order.customerName,
+        description: `Customer Portal Order (${order.deliveryType}, ${order.paymentMethod.toUpperCase()})`,
+        items: order.items,
+        totalAmount: order.totalAmount,
+        paidAmount: order.totalAmount,
+        paymentMethod: order.paymentMethod,
+        profitAmount: Math.round((order.totalAmount - totalCost) * 100) / 100,
+        date: todayISO(),
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+    }
+    saveDb();
+    res.json({ order });
   });
   const distDir = path3.resolve(process.cwd(), "dist");
   if (process.env.NODE_ENV === "production" && fs3.existsSync(distDir)) {

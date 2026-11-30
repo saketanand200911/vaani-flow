@@ -43,6 +43,16 @@ export const TRADE_PRESETS: Record<UserRole, TradePreset> = {
       'AC gas refill ke safety steps kya hain?',
     ],
   },
+  customer: {
+    role: 'customer',
+    label: 'Customer (Shop Nearby)',
+    subCategories: ['Daily Grocery & Essentials', 'Pharmacy & Health', 'Food & Beverages', 'Home & Hardware'],
+    defaultModules: ['calculator'],
+    voiceExamples: [
+      'Aas paas 2 packet Maggi kis dukaan pe milega?',
+      '1 kilo atta aur 1 litre tel order karo',
+    ],
+  },
 };
 
 export const ALL_MODULES: { id: ModuleId; label: string; description: string }[] = [

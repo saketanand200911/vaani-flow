@@ -15,15 +15,18 @@ import SettingsPage from './pages/SettingsPage';
 import WholesalerOrdersPage from './pages/WholesalerOrdersPage';
 import NearbyWholesalersPage from './pages/NearbyWholesalersPage';
 import WholesalerRequestsPage from './pages/WholesalerRequestsPage';
+import CustomerPortalPage from './pages/CustomerPortalPage';
+import CustomerOrdersPage from './pages/CustomerOrdersPage';
 import FloatingVoiceOrb from './components/FloatingVoiceOrb';
 import HeroSculpture3D from './components/HeroSculpture3D';
+import TruckLoader, { AppSplashOverlay } from './components/TruckLoader';
 
 function ProtectedLayout() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F1EA] text-sm font-semibold text-[#77736B]">
-        Loading VaaniFlow...
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F1EA]">
+        <TruckLoader label="Loading VaaniFlow..." />
       </div>
     );
   }
@@ -130,8 +133,15 @@ function RouteSeoManager() {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = React.useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setShowSplash(false), 1150);
+    return () => window.clearTimeout(t);
+  }, []);
+
   return (
     <AuthProvider>
+      <AppSplashOverlay visible={showSplash} />
       <BrowserRouter>
         <RouteSeoManager />
         <Routes>
@@ -149,6 +159,8 @@ export default function App() {
             <Route path="/wholesaler-orders" element={<WholesalerOrdersPage />} />
             <Route path="/wholesalers" element={<NearbyWholesalersPage />} />
             <Route path="/wholesaler-requests" element={<WholesalerRequestsPage />} />
+            <Route path="/shop-local" element={<CustomerPortalPage />} />
+            <Route path="/customer-orders" element={<CustomerOrdersPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

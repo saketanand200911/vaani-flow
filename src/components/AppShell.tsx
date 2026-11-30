@@ -16,7 +16,9 @@ import {
   Package,
   Receipt,
   Settings,
+  ShoppingBag,
   Sliders,
+  Store,
   Truck,
   X,
 } from 'lucide-react';
@@ -46,32 +48,46 @@ export default function AppShell({
 
   const isField = user?.role === 'field_worker';
   const isWholesaler = user?.role === 'wholesaler';
+  const isCustomer = user?.role === 'customer';
 
-  const sidebarItems = [
-    { to: '/dashboard', label: 'Home', icon: Home },
-    ...(isField
-      ? [{ to: '/sites', label: 'Site Materials', icon: ClipboardList }]
-      : isWholesaler
-        ? [
-            { to: '/wholesaler-requests', label: 'Shopkeeper Requests', icon: Inbox },
-            { to: '/billing', label: 'Bulk Billing', icon: Receipt },
-            { to: '/inventory', label: 'Wholesale Stock', icon: Package },
-            { to: '/khatabook', label: 'Khatabook', icon: BookOpen },
-          ]
-        : [
-            { to: '/billing', label: 'Billing & Calculator', icon: Receipt },
-            { to: '/inventory', label: 'Inventory', icon: Package },
-            { to: '/khatabook', label: 'Khatabook', icon: BookOpen },
-            { to: '/wholesaler-orders', label: 'Order List', icon: Truck },
-            { to: '/wholesalers', label: 'Wholesalers', icon: MapPin },
-          ]),
-    { to: '/invoices', label: 'Invoices', icon: FileText },
-    { to: '/learning', label: 'Staff Learning', icon: GraduationCap },
-    { to: '/onboarding', label: 'Customize', icon: Sliders },
-    { to: '/settings', label: 'Settings', icon: Settings },
-  ];
+  const sidebarItems = isCustomer
+    ? [
+        { to: '/shop-local', label: 'Explore Shops', icon: Store },
+        { to: '/onboarding', label: 'Customize', icon: Sliders },
+        { to: '/settings', label: 'Settings', icon: Settings },
+      ]
+    : [
+        { to: '/dashboard', label: 'Home', icon: Home },
+        ...(isField
+          ? [{ to: '/sites', label: 'Site Materials', icon: ClipboardList }]
+          : isWholesaler
+            ? [
+                { to: '/wholesaler-requests', label: 'Shopkeeper Requests', icon: Inbox },
+                { to: '/billing', label: 'Bulk Billing', icon: Receipt },
+                { to: '/inventory', label: 'Wholesale Stock', icon: Package },
+                { to: '/khatabook', label: 'Khatabook', icon: BookOpen },
+              ]
+            : [
+                { to: '/billing', label: 'Billing & Calculator', icon: Receipt },
+                { to: '/inventory', label: 'Inventory', icon: Package },
+                { to: '/khatabook', label: 'Khatabook', icon: BookOpen },
+                { to: '/customer-orders', label: 'Customer Orders', icon: ShoppingBag },
+                { to: '/wholesaler-orders', label: 'Order List', icon: Truck },
+                { to: '/wholesalers', label: 'Wholesalers', icon: MapPin },
+              ]),
+        { to: '/invoices', label: 'Invoices', icon: FileText },
+        { to: '/learning', label: 'Staff Learning', icon: GraduationCap },
+        { to: '/onboarding', label: 'Customize', icon: Sliders },
+        { to: '/settings', label: 'Settings', icon: Settings },
+      ];
 
-  const bottomNavItems = isField
+  const bottomNavItems = isCustomer
+    ? [
+        { to: '/shop-local', label: 'Shops', icon: Store },
+        { to: '/onboarding', label: 'Customize', icon: Sliders },
+        { to: '/settings', label: 'Settings', icon: Settings },
+      ]
+    : isField
     ? [
         { to: '/dashboard', label: 'Home', icon: Home },
         { to: '/sites', label: 'Sites', icon: ClipboardList },

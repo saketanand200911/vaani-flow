@@ -496,6 +496,89 @@
   }
 }
 
+@keyframes vf-truck-drive {
+  0% {
+    transform: translateX(-24px) translateY(0px);
+  }
+  25% {
+    transform: translateX(18px) translateY(-1.5px);
+  }
+  50% {
+    transform: translateX(62px) translateY(0px);
+  }
+  75% {
+    transform: translateX(96px) translateY(-1.5px);
+  }
+  100% {
+    transform: translateX(130px) translateY(0px);
+  }
+}
+
+@keyframes vf-wheel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vf-road-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes vf-splash-logo {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes vf-splash-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.vf-truck-drive {
+  animation: vf-truck-drive 1.9s linear infinite;
+}
+
+.vf-wheel-spin {
+  animation: vf-wheel-spin 0.45s linear infinite;
+}
+
+.vf-road-scroll {
+  animation: vf-road-scroll 0.75s linear infinite;
+}
+
+.vf-splash-logo {
+  animation: vf-splash-logo 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vf-splash-ring {
+  animation: vf-splash-ring 1.3s ease-out infinite;
+}
+
+.vf-splash-ring-delay {
+  animation: vf-splash-ring 1.3s ease-out 0.35s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

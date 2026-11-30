@@ -54,6 +54,10 @@ const ROLE_META: Record<UserRole, { icon: typeof Store; tagline: string }> = {
     icon: Wrench,
     tagline: 'Plumber, electrician, AC & site jobs',
   },
+  customer: {
+    icon: Store,
+    tagline: 'Check local shop stock & place pickup/delivery orders',
+  },
 };
 
 const EXAMPLE_PROMPTS = [
@@ -203,7 +207,7 @@ export default function OnboardingPage() {
       });
       if (res.token) setToken(res.token);
       updateUser(res.user);
-      navigate('/dashboard');
+      navigate(role === 'customer' ? '/shop-local' : '/dashboard');
     } catch (err) {
       setFinishError((err as Error).message || 'Could not save your workspace. Please try again.');
     } finally {

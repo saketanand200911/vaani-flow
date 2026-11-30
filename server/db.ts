@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type {
+  CustomerOrder,
   FieldInvoice,
   InventoryItem,
   KhataEntry,
@@ -36,6 +37,7 @@ export interface DatabaseState {
   sops: StaffSop[];
   wholesalerOrders: WholesalerOrderList[];
   wholesalerRequests: WholesalerRequest[];
+  customerOrders: CustomerOrder[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
@@ -348,6 +350,7 @@ function createSeedState(): DatabaseState {
     ],
     wholesalerOrders: [],
     wholesalerRequests: [],
+    customerOrders: [],
   };
 }
 
@@ -365,6 +368,7 @@ export function loadDb(): DatabaseState {
       if (!parsed.ipSessions) parsed.ipSessions = {};
       if (!parsed.wholesalerOrders) parsed.wholesalerOrders = [];
       if (!parsed.wholesalerRequests) parsed.wholesalerRequests = [];
+      if (!parsed.customerOrders) parsed.customerOrders = [];
       memoryState = parsed;
       return memoryState;
     } catch {
