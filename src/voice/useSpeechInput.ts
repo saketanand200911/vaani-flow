@@ -50,6 +50,9 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
   const supported = Boolean(SpeechRecognitionCtor);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
     return () => {
       try {
         recRef.current?.stop();
@@ -159,30 +162,103 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     }
   }
 
-  function selectNaturalVoice(targetLang: string): SpeechSynthesisVoice | null {
+  function selectNaturalVoice(targetLang: string, textToSpeak = ''): SpeechSynthesisVoice | null {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
     const voices = window.speechSynthesis.getVoices();
     if (!voices.length) return null;
 
     const langLower = targetLang.toLowerCase();
     const langPrefix = langLower.split('-')[0];
+    const indianVoiceNames = [
+      'Google हिन्दी',
+      'Rishi',
+      'Veena',
+      'Isha',
+      'Sangeeta',
+      'Aman',
+      'Tara',
+      'Lekha',
+      'Kiyara',
+      'Neel',
+      'Microsoft Neerja',
+      'Microsoft Prabhat',
+      'Microsoft Heera',
+      'Microsoft Ravi',
+      'Microsoft Swara',
+      'Microsoft Madhur',
+    ];
 
-    // 1. Always match the user's selected language first!
-    const exactOnline = voices.find((v) => v.lang.toLowerCase() === langLower && !v.localService);
-    if (exactOnline) return exactOnline;
-    const exactAny = voices.find((v) => v.lang.toLowerCase() === langLower);
-    if (exactAny) return exactAny;
-    const prefixMatch = voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
-    if (prefixMatch) return prefixMatch;
+    const findIndianNamed = (pool: SpeechSynthesisVoice[]) => {
+      for (const name of indianVoiceNames) {
+        const match = pool.find((v) => v.name.toLowerCase().includes(name.toLowerCase()));
+        if (match) return match;
+      }
+      return null;
+    };
 
-    // 2. Fallback to natural Indian/English voices only if exact language isn't installed
-    const preferredNames = ['Rishi', 'Veena', 'Lekha', 'Google हिन्दी', 'Microsoft Neerja', 'Daniel'];
-    for (const name of preferredNames) {
-      const match = voices.find((v) => v.name.includes(name));
-      if (match) return match;
+    // For Hinglish: Google हिन्दी / hi-IN pronounces Indian words & numbers most naturally,
+    // followed by en-IN Indian voices (Rishi, Veena, Isha, Neerja, etc.).
+    if (language === 'Hinglish') {
+      const hasHindiOrDevanagari =
+        /[\u0900-\u097F]|\b(rupaye|udhaar|khata|mein|daal|karo|kitne|hai|nahi|kilo|packet|saaman|becha|stock)\b/i.test(
+          textToSpeak,
+        );
+      const hiVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('hi'));
+      const enInVoices = voices.filter((v) => v.lang.toLowerCase() === 'en-in');
+
+      if (hasHindiOrDevanagari && hiVoices.length) {
+        return (
+          hiVoices.find((v) => !v.localService) ||
+          findIndianNamed(hiVoices) ||
+          hiVoices[0]
+        );
+      }
+      if (enInVoices.length) {
+        return (
+          findIndianNamed(enInVoices) ||
+          enInVoices.find((v) => !v.localService) ||
+          enInVoices[0]
+        );
+      }
+      if (hiVoices.length) {
+        return hiVoices.find((v) => !v.localService) || findIndianNamed(hiVoices) || hiVoices[0];
+      }
     }
 
-    return voices.find((v) => v.lang.toLowerCase() === 'en-in') || voices[0];
+    // 1. Exact locale match (e.g., en-IN, hi-IN, mr-IN, ta-IN), preferring Indian-named & online voices
+    const exactPool = voices.filter((v) => v.lang.toLowerCase() === langLower);
+    if (exactPool.length) {
+      return (
+        findIndianNamed(exactPool) ||
+        exactPool.find((v) => !v.localService) ||
+        exactPool[0]
+      );
+    }
+
+    // 2. For English, avoid jumping straight to en-US if any Indian (-IN) voice is available
+    if (langPrefix === 'en') {
+      const anyIndian = findIndianNamed(voices) || voices.find((v) => v.lang.toLowerCase().endsWith('-in'));
+      if (anyIndian) return anyIndian;
+      const enGb = voices.find((v) => v.lang.toLowerCase() === 'en-gb');
+      if (enGb) return enGb;
+    }
+
+    // 3. Language prefix match (hi, mr, ta, te, bn, gu, pa, kn, en)
+    const prefixPool = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
+    if (prefixPool.length) {
+      return (
+        findIndianNamed(prefixPool) ||
+        prefixPool.find((v) => !v.localService) ||
+        prefixPool[0]
+      );
+    }
+
+    // 4. Final fallback: any Indian voice on the system
+    return (
+      findIndianNamed(voices) ||
+      voices.find((v) => v.lang.toLowerCase().endsWith('-in')) ||
+      voices[0]
+    );
   }
 
   function speakText(text: string) {
@@ -190,15 +266,15 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     window.speechSynthesis.cancel();
     const targetLang = LOCALE_MAP[language] || 'en-IN';
     const utterance = new SpeechSynthesisUtterance(text);
-    const chosenVoice = selectNaturalVoice(targetLang);
+    const chosenVoice = selectNaturalVoice(targetLang, text);
     if (chosenVoice) {
       utterance.voice = chosenVoice;
       utterance.lang = chosenVoice.lang || targetLang;
     } else {
       utterance.lang = targetLang;
     }
-    utterance.pitch = 0.96;
-    utterance.rate = 0.98;
+    utterance.pitch = 1.0;
+    utterance.rate = 0.96;
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
