@@ -7,6 +7,7 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
+  Download,
   FileText,
   GraduationCap,
   Menu,
@@ -587,6 +588,36 @@ export default function LandingPage() {
                 Explore Live Demo
               </Link>
             </div>
+          </div>
+
+          <div id="download-app" className="vf-card mt-10 flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-8">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCE9DD] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#294B38]">
+                <Download className="h-3.5 w-3.5" /> Offline-Ready App
+              </span>
+              <h2 className="mt-2 text-xl font-extrabold text-[#292820] sm:text-2xl">
+                Install VaaniFlow App on Any Device
+              </h2>
+              <p className="mt-1 text-xs text-[#77736B] sm:text-sm">
+                Works on Android, iOS, macOS, Windows &amp; Linux — and keeps working offline after login with automatic cloud sync.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const evt = (window as unknown as { __vfInstallPrompt?: { prompt: () => void } }).__vfInstallPrompt;
+                if (evt) {
+                  evt.prompt();
+                } else {
+                  alert(
+                    'To install VaaniFlow App:\n• Chrome / Edge (Android, Windows, Mac, Linux): Click the Install icon in the address bar or Menu -> "Install VaaniFlow"\n• iPhone / iPad (Safari): Tap Share (↑) -> "Add to Home Screen"',
+                  );
+                }
+              }}
+              className="inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-xl bg-[#294B38] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#203D2D]"
+            >
+              <Download className="h-4 w-4" /> Install App Now
+            </button>
           </div>
         </div>
       </section>
