@@ -148,16 +148,25 @@ export default function FloatingVoiceOrb({
           body: JSON.stringify(parsed),
         });
         if (res.khataEntry) {
-          setSavedBill(res.khataEntry);
-          setOrbPaymentChoice(null);
-          setShowBillQr(false);
+          if (res.khataEntry.type === 'udhaar') {
+            setSavedBill(null);
+            setStatusMsg(
+              `Udhaar saved ✓ (₹${res.khataEntry.totalAmount} for ${res.khataEntry.customerName})`,
+            );
+          } else {
+            setSavedBill(res.khataEntry);
+            setOrbPaymentChoice(null);
+            setShowBillQr(false);
+            setStatusMsg(`Done: ${parsed.englishSummary}`);
+          }
+        } else {
+          setStatusMsg(`Done: ${parsed.englishSummary}`);
         }
         if (res.invoice) setSavedInvoice(res.invoice);
         if (res.wholesalerOrder) {
           const { downloadWholesalerOrderPdf } = await import('../utils/pdfGenerator');
           downloadWholesalerOrderPdf(res.wholesalerOrder, user.businessName);
         }
-        setStatusMsg(`Done: ${parsed.englishSummary}`);
         speakText(`Done. ${parsed.englishSummary}`);
         setPreview(null);
         setTranscript('');
@@ -373,13 +382,42 @@ export default function FloatingVoiceOrb({
               )}
               {preview.data.answer && <p className="mt-1.5 text-[#292820]">{preview.data.answer}</p>}
               {preview.data.items && preview.data.items.length > 0 && (
-                <ul className="mt-2 space-y-1 rounded-lg border border-[#DFD4C7] bg-white p-2">
+                <ul className="mt-2 space-y-1.5 rounded-lg border border-[#DFD4C7] bg-white p-2">
                   {preview.data.items.map((item, i) => (
-                    <li key={i} className="flex justify-between">
+                    <li key={i} className="flex items-center justify-between gap-2">
                       <span>
                         {item.name} ({item.qty} {item.unit})
                       </span>
-                      {item.amount > 0 && <span className="font-bold">₹{item.amount}</span>}
+                      {item.amount > 0 ? (
+                        <span className="font-bold">₹{item.amount}</span>
+                      ) : (
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="₹ Price"
+                          onChange={(e) => {
+                            const val = Number(e.target.value) || 0;
+                            const nextItems = (preview.data.items || []).map((it, idx2) =>
+                              idx2 === i
+                                ? { ...it, amount: val, rate: Math.round((val / (it.qty || 1)) * 100) / 100 }
+                                : it,
+                            );
+                            const nextTotal =
+                              Math.round(nextItems.reduce((s, it2) => s + it2.amount, 0) * 100) / 100;
+                            setPreview({
+                              ...preview,
+                              englishSummary: `${preview.intent === 'udhaar' ? 'Udhaar' : 'Bill'} of ₹${nextTotal}${preview.data.customerName ? ` for ${preview.data.customerName}` : ''}`,
+                              data: {
+                                ...preview.data,
+                                items: nextItems,
+                                totalAmount: nextTotal,
+                                needsMoreInfo: nextItems.some((it2) => it2.amount <= 0),
+                              },
+                            });
+                          }}
+                          className="w-20 rounded border border-amber-400 bg-amber-50 px-1.5 py-0.5 text-xs font-bold"
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -453,9 +491,16 @@ export default function FloatingVoiceOrb({
                 !(preview.intent === 'inventory_add' && preview.data.needsMoreInfo) && (
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={
+                    busy ||
+                    ((preview.intent === 'bill' || preview.intent === 'udhaar') &&
+                      ((preview.data.totalAmount ?? 0) <= 0 ||
+                        !preview.data.items ||
+                        preview.data.items.length === 0 ||
+                        preview.data.items.some((i) => i.amount <= 0)))
+                  }
                   onClick={() => executeResult(preview)}
-                  className="mt-2.5 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2 text-xs font-bold text-white hover:bg-[#203D2D]"
+                  className="mt-2.5 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#294B38] py-2 text-xs font-bold text-white hover:bg-[#203D2D] disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" /> {t.confirmSave}
                 </button>

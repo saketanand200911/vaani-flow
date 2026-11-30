@@ -261,6 +261,20 @@ export async function parseVoiceCommand(
           ollamaResult.intent = 'bill';
           if (ollamaResult.data) ollamaResult.data.isUdhaar = false;
         }
+        if (
+          (ollamaResult.intent === 'bill' || ollamaResult.intent === 'udhaar') &&
+          ((ollamaResult.data?.totalAmount ?? 0) <= 0 ||
+            !ollamaResult.data?.items ||
+            ollamaResult.data.items.length === 0 ||
+            ollamaResult.data.items.some((i) => i.amount <= 0))
+        ) {
+          ollamaResult.data = {
+            ...ollamaResult.data,
+            needsMoreInfo: true,
+            promptQuestion:
+              'Is item ka rate/price kitna hai? Neeche price daalkar Confirm karein.',
+          };
+        }
         return ollamaResult;
       }
     } catch {
@@ -610,7 +624,7 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   const isGreeting = /^(hey|hi|hello|namaste|namaskar)\b/i.test(lower.trim()) && lower.trim().split(/\s+/).length <= 5;
   const isBusinessQuery =
     /\b(udhaar|sale|sales|profit|stock|inventory|baaki|kitna|batao|how much)\b/i.test(lower) &&
-    !/\b(naam|daal do|add kar|bill bana|rupay|rupaye)\b/i.test(lower) &&
+    !/\b(naam|daal do|add kar|bill bana|rupay|rupaye|kaise|how to|log karna|likhna|steps|sikhao|naya staff)\b/i.test(lower) &&
     /\?|kitna|kitni|kya|batao|check|how/i.test(lower);
 
   if (isGreeting) {
@@ -1055,18 +1069,29 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   }
 
   const fallbackTotal = Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100;
+  const unpriced = items.filter((i) => i.amount <= 0);
+  const needsPrice = items.length === 0 || unpriced.length > 0 || fallbackTotal <= 0;
+  const promptQuestion = needsPrice
+    ? unpriced.length > 0
+      ? `${unpriced.map((u) => u.name).join(', ')} ka rate/price kitna hai? Neeche price daalkar Confirm karein.`
+      : 'Item aur uska rate/price batayein (jaise: "2 packet maggi" ya "1 kilo aata 40 rupay").'
+    : undefined;
 
   return {
     intent: isUdhaar ? 'udhaar' : 'bill',
     engine: 'fallback',
     transcript,
-    englishSummary: `${isUdhaar ? 'Udhaar' : 'Bill'} of ₹${fallbackTotal}${customerName ? ` for ${customerName}` : ''}`,
-    confidence: items.length > 0 ? 0.92 : 0.6,
+    englishSummary: needsPrice
+      ? promptQuestion!
+      : `${isUdhaar ? 'Udhaar' : 'Bill'} of ₹${fallbackTotal}${customerName ? ` for ${customerName}` : ''}`,
+    confidence: needsPrice ? 0.65 : 0.92,
     data: {
       items,
       customerName,
       isUdhaar,
       totalAmount: fallbackTotal,
+      needsMoreInfo: needsPrice,
+      promptQuestion,
     },
   };
 }

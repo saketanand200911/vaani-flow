@@ -1102,9 +1102,29 @@ function tokenSimilarity(a, b) {
   if (maxLen === 0) return 0;
   return 1 - levenshtein(a, b) / maxLen;
 }
+var SYNONYMS = {
+  maggie: "maggi",
+  magi: "maggi",
+  magy: "maggi",
+  maigi: "maggi",
+  biskit: "biscuit",
+  biscut: "biscuit",
+  biskut: "biscuit",
+  kurkurey: "kurkure",
+  laiz: "lays",
+  parley: "parle",
+  chay: "tea",
+  chai: "tea",
+  kafi: "coffee",
+  sabun: "soap",
+  makkhan: "butter",
+  dahi: "curd",
+  shampu: "shampoo",
+  colgate: "toothpaste"
+};
 function searchCatalog(query, limit = 15) {
   const catalog = getGroceryCatalog();
-  const q = query.trim().toLowerCase();
+  const q = query.trim().toLowerCase().split(/\s+/).map((w) => SYNONYMS[w] || w).join(" ");
   if (!q) return catalog.slice(0, limit);
   const tokens = q.split(/\s+/).filter((t) => (t.length >= 3 || tokensOrSingle(q)) && !STOP_WORDS.has(t));
   if (tokens.length === 0) return [];
@@ -1337,6 +1357,13 @@ async function parseVoiceCommand(transcript, context) {
         if ((ollamaResult.intent === "udhaar" || ollamaResult.data?.isUdhaar) && !hasExplicitUdhaar) {
           ollamaResult.intent = "bill";
           if (ollamaResult.data) ollamaResult.data.isUdhaar = false;
+        }
+        if ((ollamaResult.intent === "bill" || ollamaResult.intent === "udhaar") && ((ollamaResult.data?.totalAmount ?? 0) <= 0 || !ollamaResult.data?.items || ollamaResult.data.items.length === 0 || ollamaResult.data.items.some((i) => i.amount <= 0))) {
+          ollamaResult.data = {
+            ...ollamaResult.data,
+            needsMoreInfo: true,
+            promptQuestion: "Is item ka rate/price kitna hai? Neeche price daalkar Confirm karein."
+          };
         }
         return ollamaResult;
       }
@@ -1597,7 +1624,7 @@ function fallbackParse(transcript, context) {
   }
   const firstName = context.userName ? context.userName.split(" ")[0] : "Partner";
   const isGreeting = /^(hey|hi|hello|namaste|namaskar)\b/i.test(lower.trim()) && lower.trim().split(/\s+/).length <= 5;
-  const isBusinessQuery = /\b(udhaar|sale|sales|profit|stock|inventory|baaki|kitna|batao|how much)\b/i.test(lower) && !/\b(naam|daal do|add kar|bill bana|rupay|rupaye)\b/i.test(lower) && /\?|kitna|kitni|kya|batao|check|how/i.test(lower);
+  const isBusinessQuery = /\b(udhaar|sale|sales|profit|stock|inventory|baaki|kitna|batao|how much)\b/i.test(lower) && !/\b(naam|daal do|add kar|bill bana|rupay|rupaye|kaise|how to|log karna|likhna|steps|sikhao|naya staff)\b/i.test(lower) && /\?|kitna|kitni|kya|batao|check|how/i.test(lower);
   if (isGreeting) {
     return {
       intent: "staff_learn",
@@ -1727,7 +1754,7 @@ function fallbackParse(transcript, context) {
     const rawName = match?.[3]?.trim() || "";
     const isGenericPhrase = !rawName || /^(product|item|ek product|ek item|new product|new item|general item)$/i.test(rawName);
     if (isGenericPhrase || !match) {
-      const promptQuestion = localizeMsg(
+      const promptQuestion2 = localizeMsg(
         context.language,
         `${firstName} ji, kaunsa product add karna hai? Uska naam, quantity aur sell price bataiye \u2014 ya neeche form mein bhar dijiye.`,
         `${firstName} \u091C\u0940, \u0915\u094C\u0928-\u0938\u093E \u092A\u094D\u0930\u094B\u0921\u0915\u094D\u091F \u091C\u094B\u0921\u093C\u0928\u093E \u0939\u0948? \u0909\u0938\u0915\u093E \u0928\u093E\u092E, \u092E\u093E\u0924\u094D\u0930\u093E \u0914\u0930 \u0915\u0940\u092E\u0924 \u092C\u0924\u093E\u0907\u090F \u2014 \u092F\u093E \u0928\u0940\u091A\u0947 \u092B\u0949\u0930\u094D\u092E \u092E\u0947\u0902 \u092D\u0930 \u0926\u0940\u091C\u093F\u090F\u0964`,
@@ -1737,12 +1764,12 @@ function fallbackParse(transcript, context) {
         intent: "inventory_add",
         engine: "fallback",
         transcript,
-        englishSummary: promptQuestion,
+        englishSummary: promptQuestion2,
         confidence: 0.92,
         data: {
           needsMoreInfo: true,
           missingFields: ["name", "qty", "sellPrice"],
-          promptQuestion,
+          promptQuestion: promptQuestion2,
           inventoryItem: { name: "", qty: 1, unit: "pcs", sellPrice: 0 }
         }
       };
@@ -1753,7 +1780,7 @@ function fallbackParse(transcript, context) {
     const catalogHit = findBestCatalogMatch(rawName);
     const sellPrice = parsedPrice || catalogHit?.priceInr || 0;
     if (sellPrice <= 0) {
-      const promptQuestion = localizeMsg(
+      const promptQuestion2 = localizeMsg(
         context.language,
         `${firstName} ji, ${qty} ${unit} ${name} ka sell price (\u20B9) kitna rakhna hai?`,
         `${firstName} \u091C\u0940, ${qty} ${unit} ${name} \u0915\u0940 \u092C\u093F\u0915\u094D\u0930\u0940 \u0915\u0940\u092E\u0924 (\u20B9) \u0915\u093F\u0924\u0928\u0940 \u0930\u0916\u0928\u0940 \u0939\u0948?`,
@@ -1763,12 +1790,12 @@ function fallbackParse(transcript, context) {
         intent: "inventory_add",
         engine: "fallback",
         transcript,
-        englishSummary: promptQuestion,
+        englishSummary: promptQuestion2,
         confidence: 0.9,
         data: {
           needsMoreInfo: true,
           missingFields: ["sellPrice"],
-          promptQuestion,
+          promptQuestion: promptQuestion2,
           inventoryItem: { name, qty, unit, sellPrice: 0 }
         }
       };
@@ -1927,17 +1954,22 @@ function fallbackParse(transcript, context) {
     });
   }
   const fallbackTotal = Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100;
+  const unpriced = items.filter((i) => i.amount <= 0);
+  const needsPrice = items.length === 0 || unpriced.length > 0 || fallbackTotal <= 0;
+  const promptQuestion = needsPrice ? unpriced.length > 0 ? `${unpriced.map((u) => u.name).join(", ")} ka rate/price kitna hai? Neeche price daalkar Confirm karein.` : 'Item aur uska rate/price batayein (jaise: "2 packet maggi" ya "1 kilo aata 40 rupay").' : void 0;
   return {
     intent: isUdhaar ? "udhaar" : "bill",
     engine: "fallback",
     transcript,
-    englishSummary: `${isUdhaar ? "Udhaar" : "Bill"} of \u20B9${fallbackTotal}${customerName ? ` for ${customerName}` : ""}`,
-    confidence: items.length > 0 ? 0.92 : 0.6,
+    englishSummary: needsPrice ? promptQuestion : `${isUdhaar ? "Udhaar" : "Bill"} of \u20B9${fallbackTotal}${customerName ? ` for ${customerName}` : ""}`,
+    confidence: needsPrice ? 0.65 : 0.92,
     data: {
       items,
       customerName,
       isUdhaar,
-      totalAmount: fallbackTotal
+      totalAmount: fallbackTotal,
+      needsMoreInfo: needsPrice,
+      promptQuestion
     }
   };
 }
@@ -2496,6 +2528,11 @@ function createApp() {
     const today = todayISO();
     if (parsed.intent === "bill" || parsed.intent === "udhaar") {
       const items = parsed.data.items ?? [];
+      const computedTotal = parsed.data.totalAmount ?? items.reduce((s, i) => s + i.amount, 0);
+      if (items.length === 0 || computedTotal <= 0) {
+        res.status(400).json({ error: "Cannot save a \u20B90 bill. Please provide item name and price." });
+        return;
+      }
       let totalProfit = 0;
       for (const item of items) {
         const inv = db.inventory.find(

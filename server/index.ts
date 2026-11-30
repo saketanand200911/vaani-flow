@@ -684,6 +684,12 @@ export function createApp() {
 
     if (parsed.intent === 'bill' || parsed.intent === 'udhaar') {
       const items = parsed.data.items ?? [];
+      const computedTotal =
+        parsed.data.totalAmount ?? items.reduce((s, i) => s + i.amount, 0);
+      if (items.length === 0 || computedTotal <= 0) {
+        res.status(400).json({ error: 'Cannot save a ₹0 bill. Please provide item name and price.' });
+        return;
+      }
       let totalProfit = 0;
 
       for (const item of items) {

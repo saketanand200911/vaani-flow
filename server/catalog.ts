@@ -55,9 +55,35 @@ function tokenSimilarity(a: string, b: string): number {
   return 1 - levenshtein(a, b) / maxLen;
 }
 
+const SYNONYMS: Record<string, string> = {
+  maggie: 'maggi',
+  magi: 'maggi',
+  magy: 'maggi',
+  maigi: 'maggi',
+  biskit: 'biscuit',
+  biscut: 'biscuit',
+  biskut: 'biscuit',
+  kurkurey: 'kurkure',
+  laiz: 'lays',
+  parley: 'parle',
+  chay: 'tea',
+  chai: 'tea',
+  kafi: 'coffee',
+  sabun: 'soap',
+  makkhan: 'butter',
+  dahi: 'curd',
+  shampu: 'shampoo',
+  colgate: 'toothpaste',
+};
+
 export function searchCatalog(query: string, limit = 15): CatalogProduct[] {
   const catalog = getGroceryCatalog();
-  const q = query.trim().toLowerCase();
+  const q = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => SYNONYMS[w] || w)
+    .join(' ');
   if (!q) return catalog.slice(0, limit);
 
   const tokens = q

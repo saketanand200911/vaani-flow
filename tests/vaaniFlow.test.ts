@@ -636,6 +636,44 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(maggiUdhaar.data.items?.[0]?.qty, 2);
     assert.equal(maggiUdhaar.data.totalAmount, 30);
     assert.equal(maggiUdhaar.data.items?.[0]?.gstAmount ?? 0, 0);
+
+    // 19. Staff how-to in workspace mode returns Step 1/2/3 (not pending udhaar totals), typo "magy" matches Maggi, and unknown item cross-questions price
+    const howToRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: 'Naya staff hoon, udhaar kaise log karna hai?', mode: 'workspace' }),
+    });
+    const howToParsed = (await howToRes.json()) as { intent: string; data: { answer?: string } };
+    assert.equal(howToParsed.intent, 'staff_learn');
+    assert.match(howToParsed.data.answer || '', /Step 1/i);
+
+    const typoRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: '2 packet magy' }),
+    });
+    const typoParsed = (await typoRes.json()) as { intent: string; data: { totalAmount?: number } };
+    assert.equal(typoParsed.intent, 'bill');
+    assert.equal(typoParsed.data.totalAmount, 30);
+
+    const unknownItemRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: '1 packet zzzunknownitem' }),
+    });
+    const unknownParsed = (await unknownItemRes.json()) as {
+      intent: string;
+      data: { needsMoreInfo?: boolean; promptQuestion?: string };
+    };
+    assert.equal(unknownParsed.data.needsMoreInfo, true);
+    assert.ok(unknownParsed.data.promptQuestion);
+
+    const zeroExecRes = await fetch(`${baseUrl}/api/voice/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(unknownParsed),
+    });
+    assert.equal(zeroExecRes.status, 400);
   } finally {
     server.close();
   }

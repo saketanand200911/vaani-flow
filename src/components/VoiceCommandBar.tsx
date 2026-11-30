@@ -125,15 +125,24 @@ export default function VoiceCommandBar({
         body: JSON.stringify(preview),
       });
       if (execRes.khataEntry) {
-        setSavedBill(execRes.khataEntry);
-        setPaymentChoice(null);
-        setShowQrModal(false);
+        if (execRes.khataEntry.type === 'udhaar') {
+          setSavedBill(null);
+          setStatusMsg(
+            `Udhaar saved in Khatabook ✓ (₹${execRes.khataEntry.totalAmount} for ${execRes.khataEntry.customerName})`,
+          );
+        } else {
+          setSavedBill(execRes.khataEntry);
+          setPaymentChoice(null);
+          setShowQrModal(false);
+          setStatusMsg(`Saved: ${preview.englishSummary}`);
+        }
+      } else {
+        setStatusMsg(`Saved: ${preview.englishSummary}`);
       }
       if (execRes.wholesalerOrder && user) {
         downloadWholesalerOrderPdf(execRes.wholesalerOrder, user.businessName);
       }
       onExecuted(preview, execRes);
-      setStatusMsg(`Saved: ${preview.englishSummary}`);
       setPreview(null);
       setTranscript('');
     } catch (err) {
@@ -274,13 +283,41 @@ export default function VoiceCommandBar({
           )}
 
           {preview.data.items && preview.data.items.length > 0 && (
-            <ul className="mt-2.5 space-y-1 rounded-lg border border-[#DFD4C7] bg-white p-3 text-xs text-[#292820]">
+            <ul className="mt-2.5 space-y-1.5 rounded-lg border border-[#DFD4C7] bg-white p-3 text-xs text-[#292820]">
               {preview.data.items.map((item, idx) => (
-                <li key={idx} className="flex justify-between gap-2">
+                <li key={idx} className="flex items-center justify-between gap-2">
                   <span>
                     {item.name} ({item.qty} {item.unit})
                   </span>
-                  {item.amount > 0 && <span className="font-bold text-[#294B38]">₹{item.amount}</span>}
+                  {item.amount > 0 ? (
+                    <span className="font-bold text-[#294B38]">₹{item.amount}</span>
+                  ) : (
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Enter ₹ total"
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        const nextItems = (preview.data.items || []).map((it, i) =>
+                          i === idx
+                            ? { ...it, amount: val, rate: Math.round((val / (it.qty || 1)) * 100) / 100 }
+                            : it,
+                        );
+                        const nextTotal = Math.round(nextItems.reduce((s, i) => s + i.amount, 0) * 100) / 100;
+                        setPreview({
+                          ...preview,
+                          englishSummary: `${preview.intent === 'udhaar' ? 'Udhaar' : 'Bill'} of ₹${nextTotal}${preview.data.customerName ? ` for ${preview.data.customerName}` : ''}`,
+                          data: {
+                            ...preview.data,
+                            items: nextItems,
+                            totalAmount: nextTotal,
+                            needsMoreInfo: nextItems.some((i) => i.amount <= 0),
+                          },
+                        });
+                      }}
+                      className="w-28 rounded-lg border border-amber-400 bg-amber-50 px-2 py-1 text-xs font-bold text-[#292820]"
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -290,7 +327,14 @@ export default function VoiceCommandBar({
             <div className="mt-3 flex justify-end gap-2">
               <button
                 type="button"
-                disabled={executing}
+                disabled={
+                  executing ||
+                  ((preview.intent === 'bill' || preview.intent === 'udhaar') &&
+                    ((preview.data.totalAmount ?? 0) <= 0 ||
+                      !preview.data.items ||
+                      preview.data.items.length === 0 ||
+                      preview.data.items.some((i) => i.amount <= 0)))
+                }
                 onClick={handleConfirm}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#294B38] px-4 py-2 text-xs font-bold text-white hover:bg-[#203D2D] disabled:opacity-50"
               >
