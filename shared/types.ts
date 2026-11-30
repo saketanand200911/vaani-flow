@@ -203,7 +203,7 @@ export type VoiceIntentType =
 
 export interface VoiceParseResult {
   intent: VoiceIntentType;
-  engine: 'ollama' | 'fallback';
+  engine: 'ollama' | 'gemini' | 'fallback';
   model?: string;
   transcript: string;
   englishSummary: string;

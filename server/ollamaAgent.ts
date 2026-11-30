@@ -244,38 +244,56 @@ export async function parseVoiceCommand(
     return deterministic;
   }
 
+  const applyPostGuards = (aiResult: VoiceParseResult): VoiceParseResult => {
+    if (
+      aiResult.intent === 'staff_learn' &&
+      (!aiResult.data?.answer || aiResult.data.answer.trim().length < 30)
+    ) {
+      return deterministic;
+    }
+    const hasExplicitUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(cleanTranscript);
+    if ((aiResult.intent === 'udhaar' || aiResult.data?.isUdhaar) && !hasExplicitUdhaar) {
+      aiResult.intent = 'bill';
+      if (aiResult.data) aiResult.data.isUdhaar = false;
+    }
+    if (
+      (aiResult.intent === 'bill' || aiResult.intent === 'udhaar') &&
+      ((aiResult.data?.totalAmount ?? 0) <= 0 ||
+        !aiResult.data?.items ||
+        aiResult.data.items.length === 0 ||
+        aiResult.data.items.some((i) => i.amount <= 0))
+    ) {
+      aiResult.data = {
+        ...aiResult.data,
+        needsMoreInfo: true,
+        promptQuestion:
+          'Is item ka rate/price kitna hai? Neeche price daalkar Confirm karein.',
+      };
+    }
+    return aiResult;
+  };
+
+  // 1. Primary Smart Cloud AI: Gemini 2.5 Flash (replaces hallucinating Ollama when GEMINI_API_KEY is set)
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (geminiKey) {
+    try {
+      const geminiResult = await queryGemini(cleanTranscript, context, geminiKey);
+      if (geminiResult) {
+        return applyPostGuards(geminiResult);
+      }
+    } catch {
+      // Fall back to local Ollama or deterministic parser
+    }
+  }
+
+  // 2. Local Fallback AI: Ollama
   const status = await getOllamaStatus();
 
   if (status.available && status.activeModel) {
     try {
       const ollamaResult = await queryOllama(cleanTranscript, context, status.activeModel);
       if (ollamaResult) {
-        if (
-          ollamaResult.intent === 'staff_learn' &&
-          (!ollamaResult.data?.answer || ollamaResult.data.answer.trim().length < 30)
-        ) {
-          return deterministic;
-        }
-        const hasExplicitUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(cleanTranscript);
-        if ((ollamaResult.intent === 'udhaar' || ollamaResult.data?.isUdhaar) && !hasExplicitUdhaar) {
-          ollamaResult.intent = 'bill';
-          if (ollamaResult.data) ollamaResult.data.isUdhaar = false;
-        }
-        if (
-          (ollamaResult.intent === 'bill' || ollamaResult.intent === 'udhaar') &&
-          ((ollamaResult.data?.totalAmount ?? 0) <= 0 ||
-            !ollamaResult.data?.items ||
-            ollamaResult.data.items.length === 0 ||
-            ollamaResult.data.items.some((i) => i.amount <= 0))
-        ) {
-          ollamaResult.data = {
-            ...ollamaResult.data,
-            needsMoreInfo: true,
-            promptQuestion:
-              'Is item ka rate/price kitna hai? Neeche price daalkar Confirm karein.',
-          };
-        }
-        return ollamaResult;
+        return applyPostGuards(ollamaResult);
       }
     } catch {
       // Fall back cleanly to deterministic parser if Ollama times out or returns invalid JSON
@@ -283,6 +301,111 @@ export async function parseVoiceCommand(
   }
 
   return deterministic;
+}
+
+function buildVoiceSystemPrompt(transcript: string, context: VoiceParseContext): string {
+  const sopContext =
+    context.sops && context.sops.length > 0
+      ? context.sops.map((s) => `- [${s.category}] ${s.title}: ${s.content}`).join('\n')
+      : 'No custom SOPs saved yet.';
+
+  const catalogMatches = searchCatalog(transcript, 8);
+  const catalogContext =
+    catalogMatches.length > 0
+      ? catalogMatches
+          .map(
+            (c) =>
+              `- ${c.name} (${c.brand}, ${c.category}, ${c.packSizeG}g): ₹${c.priceInr}, MRP Inclusive`,
+          )
+          .join('\n')
+      : 'No direct packaged catalog match.';
+
+  const firstName = context.userName ? context.userName.split(' ')[0] : 'Partner';
+  const inventoryContext =
+    context.inventory && context.inventory.length > 0
+      ? context.inventory
+          .slice(0, 15)
+          .map((i) => `- ${i.name}: ${i.stock} ${i.unit}, Sell ₹${i.sellPrice}`)
+          .join('\n')
+      : 'No inventory items added yet.';
+
+  const pendingUdhaar = (context.khata ?? [])
+    .filter((k) => k.type === 'udhaar')
+    .reduce((sum, k) => sum + Math.max(0, k.totalAmount - (k.paidAmount ?? 0)), 0);
+  const totalSales = (context.khata ?? [])
+    .filter((k) => k.type === 'sale')
+    .reduce((sum, k) => sum + k.totalAmount, 0);
+
+  const isStaff = context.staffType === 'staff';
+  const salesLine = isStaff
+    ? `Pending Udhaar: ₹${pendingUdhaar} (Owner profit/loss/revenue is confidential — NEVER reveal to staff)`
+    : `Total Sales Recorded: ₹${totalSales}, Pending Udhaar: ₹${pendingUdhaar}`;
+
+  return `You are Vaani Flow's Core Multilingual Voice Agent for Indian small businesses, restaurants, wholesalers, and field workers.
+Address the user respectfully by name ("${firstName} ji") when answering questions.
+User: ${context.userName || 'Business Owner'} (${isStaff ? 'Store Staff' : 'Business Owner'}), Business: ${context.businessName || 'Shop'}, Role: ${context.role}, Trade: ${context.subCategory}, Preferred Language: ${context.language}, Mode: ${context.mode ?? 'workspace'}.
+Live Business Snapshot:
+- ${salesLine}
+- Current Inventory:
+${inventoryContext}
+Matched Indian Grocery Catalog Items (use Price_INR ONLY if user did not state a price; MRP already includes GST so set gstPercent=0, gstAmount=0):
+${catalogContext}
+Saved SOPs:
+${sopContext}
+
+STRICT ANTI-HALLUCINATION RULES:
+1. Respond with englishSummary and answer in ${context.language}.
+2. NEVER mark intent "udhaar" or isUdhaar=true unless the user explicitly says "udhaar", "udhar", "khate", "credit", or "baaki".
+3. NEVER invent items or prices not mentioned by the user or present in Inventory/Catalog. If an item's price is unknown, set rate=0, amount=0, data.needsMoreInfo=true, and ask for its price in data.promptQuestion.
+4. Return ONLY valid JSON with keys: intent, englishSummary, confidence, data.`;
+}
+
+async function queryGemini(
+  transcript: string,
+  context: VoiceParseContext,
+  apiKey: string,
+): Promise<VoiceParseResult | null> {
+  const systemPrompt = buildVoiceSystemPrompt(transcript, context);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: transcript }] }],
+        generationConfig: {
+          temperature: 0.05,
+          responseMimeType: 'application/json',
+        },
+      }),
+    },
+  );
+  clearTimeout(timer);
+
+  if (!res.ok) return null;
+  const payload = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) return null;
+
+  const parsed = JSON.parse(rawText) as Partial<VoiceParseResult>;
+  if (!parsed.intent) return null;
+
+  return {
+    intent: parsed.intent,
+    engine: 'gemini',
+    model: 'gemini-2.5-flash',
+    transcript,
+    englishSummary: parsed.englishSummary || 'Voice command parsed',
+    confidence: parsed.confidence ?? 0.94,
+    data: parsed.data || {},
+  };
 }
 
 async function queryOllama(
