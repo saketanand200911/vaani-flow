@@ -607,6 +607,20 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(statusSwitched.entry.type, 'sale');
     assert.equal(statusSwitched.entry.paymentMethod, 'upi');
     assert.equal(statusSwitched.entry.paidAmount, statusSwitched.entry.totalAmount);
+
+    // 17. Hindi spoken number word ("do packet Maggi" -> 2 pcs Maggi Rs 30)
+    const hindiNumRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: 'do packet Maggi' }),
+    });
+    const hindiNumParsed = (await hindiNumRes.json()) as {
+      intent: string;
+      data: { totalAmount?: number; items?: Array<{ qty: number }> };
+    };
+    assert.equal(hindiNumParsed.intent, 'bill');
+    assert.equal(hindiNumParsed.data.items?.[0]?.qty, 2);
+    assert.equal(hindiNumParsed.data.totalAmount, 30);
   } finally {
     server.close();
   }

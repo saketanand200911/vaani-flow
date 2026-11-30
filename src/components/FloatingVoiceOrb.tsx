@@ -136,25 +136,37 @@ export default function FloatingVoiceOrb({
         return;
       }
 
-      const res = await apiFetch<{
-        executed: boolean;
-        khataEntry?: KhataEntry;
-        invoice?: FieldInvoice;
-      }>('/api/voice/execute', {
-        method: 'POST',
-        body: JSON.stringify(parsed),
-      });
-      if (res.khataEntry) {
-        setSavedBill(res.khataEntry);
-        setOrbPaymentChoice(null);
-        setShowBillQr(false);
+      setBusy(true);
+      try {
+        const res = await apiFetch<{
+          executed: boolean;
+          khataEntry?: KhataEntry;
+          invoice?: FieldInvoice;
+          wholesalerOrder?: import('../../shared/types').WholesalerOrderList;
+        }>('/api/voice/execute', {
+          method: 'POST',
+          body: JSON.stringify(parsed),
+        });
+        if (res.khataEntry) {
+          setSavedBill(res.khataEntry);
+          setOrbPaymentChoice(null);
+          setShowBillQr(false);
+        }
+        if (res.invoice) setSavedInvoice(res.invoice);
+        if (res.wholesalerOrder) {
+          const { downloadWholesalerOrderPdf } = await import('../utils/pdfGenerator');
+          downloadWholesalerOrderPdf(res.wholesalerOrder, user.businessName);
+        }
+        setStatusMsg(`Done: ${parsed.englishSummary}`);
+        speakText(`Done. ${parsed.englishSummary}`);
+        setPreview(null);
+        setTranscript('');
+        window.dispatchEvent(new CustomEvent('vaani:data-updated'));
+      } catch (err) {
+        setStatusMsg((err as Error).message);
+      } finally {
+        setBusy(false);
       }
-      if (res.invoice) setSavedInvoice(res.invoice);
-      setStatusMsg(`Done: ${parsed.englishSummary}`);
-      speakText(`Done. ${parsed.englishSummary}`);
-      setPreview(null);
-      setTranscript('');
-      window.dispatchEvent(new CustomEvent('vaani:data-updated'));
     },
     [navigate, savedBill, savedInvoice, setUiLang, speakText, user],
   );

@@ -187,11 +187,37 @@ function parseControlCommand(
   return null;
 }
 
+const HINDI_NUM_MAP: Record<string, string> = {
+  ek: '1',
+  do: '2',
+  teen: '3',
+  char: '4',
+  paanch: '5',
+  panch: '5',
+  che: '6',
+  chhe: '6',
+  saat: '7',
+  aath: '8',
+  nau: '9',
+  das: '10',
+  aadha: '0.5',
+  adha: '0.5',
+  dedh: '1.5',
+  dhai: '2.5',
+};
+
+function normalizeHindiNumbers(text: string): string {
+  return text.replace(
+    /(?<!\b(?:kar|kr|daal|dal|bhej|likh|de|le|jod)\s+)\b(ek|do|teen|char|paanch|panch|che|chhe|saat|aath|nau|das|aadha|adha|dedh|dhai)\b(?=\s+(?:kilo|kg|gram|gm|g|packet|packets|bora|carton|box|pcs|piece|litre|l|bottle|bottles|maggi|maggie|atta|aata|jeera|sugar|shakkar|cheeni|rice|chawal|oil|tel|milk|doodh|bread|egg|eggs|anda|ande)\b)/gi,
+    (m) => HINDI_NUM_MAP[m.toLowerCase()] || m,
+  );
+}
+
 export async function parseVoiceCommand(
   transcript: string,
   context: VoiceParseContext,
 ): Promise<VoiceParseResult> {
-  const cleanTranscript = transcript.trim();
+  const cleanTranscript = normalizeHindiNumbers(transcript.trim());
   const controlResult = parseControlCommand(cleanTranscript, context);
   if (controlResult) return controlResult;
 
@@ -533,6 +559,7 @@ function translateItemName(raw: string): string {
 }
 
 export function fallbackParse(transcript: string, context: VoiceParseContext): VoiceParseResult {
+  transcript = normalizeHindiNumbers(transcript);
   const lower = transcript.toLowerCase();
 
   // 0. Global Voice Navigation, Language Switch & PDF Download (Hands-Free Control)
