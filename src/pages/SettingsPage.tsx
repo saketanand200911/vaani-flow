@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, CreditCard, Save, Sliders, User as UserIcon } from 'lucide-react';
-import type { ModuleId, SupportedLanguage, UserProfile, UserRole } from '../../shared/types';
+import type { ModuleId, StaffType, SupportedLanguage, UserProfile, UserRole } from '../../shared/types';
 import { ALL_MODULES, SUPPORTED_LANGUAGES, TRADE_PRESETS } from '../../shared/tradeConfig';
 import { apiFetch, setToken } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +25,7 @@ export default function SettingsPage() {
   const [bankAccount, setBankAccount] = useState(user?.bankAccount ?? '');
   const [ifscCode, setIfscCode] = useState(user?.ifscCode ?? '');
   const [role, setRole] = useState<UserRole>(user?.role ?? 'shopkeeper');
+  const [staffType, setStaffType] = useState<StaffType>(user?.staffType ?? 'owner');
   const [subCategory, setSubCategory] = useState(user?.subCategory ?? '');
   const [language, setLanguage] = useState<SupportedLanguage>(user?.language ?? 'Hinglish');
   const [modules, setModules] = useState<ModuleId[]>(user?.modules ?? []);
@@ -70,6 +71,7 @@ export default function SettingsPage() {
         email,
         businessName,
         role,
+        staffType,
         subCategory,
         language,
         modules,
@@ -297,7 +299,18 @@ export default function SettingsPage() {
 
             {tab === 'workspace' && (
               <div className="space-y-5">
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-[#292820]">Account Type</label>
+                    <select
+                      value={staffType}
+                      onChange={(e) => setStaffType(e.target.value as StaffType)}
+                      className="min-h-[42px] w-full rounded-xl border border-[#B7A394] bg-white px-3 py-2.5 text-sm text-[#292820] focus:border-[#294B38] focus:outline-none"
+                    >
+                      <option value="owner">Business Owner</option>
+                      <option value="staff">Store Staff</option>
+                    </select>
+                  </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-bold text-[#292820]">Role</label>
                     <select
