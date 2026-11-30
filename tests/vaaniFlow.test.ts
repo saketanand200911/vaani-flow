@@ -674,6 +674,16 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
       body: JSON.stringify(unknownParsed),
     });
     assert.equal(zeroExecRes.status, 400);
+
+    // 20. Price inquiry ("Maggi kitne ki hai") returns MRP price directly
+    const priceQRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: 'Maggi kitne ki hai' }),
+    });
+    const priceQ = (await priceQRes.json()) as { intent: string; data: { answer?: string } };
+    assert.equal(priceQ.intent, 'staff_learn');
+    assert.match(priceQ.data.answer || '', /₹15/);
   } finally {
     server.close();
   }

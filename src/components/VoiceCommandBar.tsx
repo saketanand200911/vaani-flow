@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mic, MicOff, Send, CheckCircle2, X, Sparkles } from 'lucide-react';
+import { Mic, MicOff, Send, CheckCircle2, X, Sparkles, Trash2 } from 'lucide-react';
 import type { KhataEntry, SupportedLanguage, UserRole, VoiceParseResult, WholesalerOrderList } from '../../shared/types';
 import UpiPaymentQr from './UpiPaymentQr';
 import { downloadWholesalerOrderPdf } from '../utils/pdfGenerator';
+import { applyVoiceEditToPreview, recalculatePreviewTotals } from '../utils/voicePreviewEditor';
 import { TRADE_PRESETS } from '../../shared/tradeConfig';
 import { apiFetch } from '../api/client';
 import { useSpeechInput } from '../voice/useSpeechInput';
@@ -51,6 +52,22 @@ export default function VoiceCommandBar({
   async function handleParse(inputText?: string, autoSave = false) {
     const text = (inputText ?? transcript).trim();
     if (!text) return;
+
+    if (preview) {
+      const edit = applyVoiceEditToPreview(text, preview);
+      if (edit) {
+        if (edit.confirmNow) {
+          await handleConfirm();
+          return;
+        }
+        setPreview(edit.updated);
+        setStatusMsg(edit.message);
+        speakText(edit.message);
+        setTranscript('');
+        return;
+      }
+    }
+
     setParsing(true);
     setStatusMsg(null);
     try {
@@ -285,17 +302,35 @@ export default function VoiceCommandBar({
           {preview.data.items && preview.data.items.length > 0 && (
             <ul className="mt-2.5 space-y-1.5 rounded-lg border border-[#DFD4C7] bg-white p-3 text-xs text-[#292820]">
               {preview.data.items.map((item, idx) => (
-                <li key={idx} className="flex items-center justify-between gap-2">
-                  <span>
-                    {item.name} ({item.qty} {item.unit})
-                  </span>
-                  {item.amount > 0 ? (
-                    <span className="font-bold text-[#294B38]">₹{item.amount}</span>
-                  ) : (
+                <li key={idx} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-[#292820]">{item.name}</span>
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="number"
-                      min={1}
-                      placeholder="Enter ₹ total"
+                      min={0.25}
+                      step="any"
+                      aria-label={`Quantity for ${item.name}`}
+                      value={item.qty}
+                      onChange={(e) => {
+                        const q = Math.max(0.25, Number(e.target.value) || 1);
+                        const unitRate = item.rate > 0 ? item.rate : item.qty > 0 ? item.amount / item.qty : 0;
+                        const nextItems = (preview.data.items || []).map((it, i) =>
+                          i === idx
+                            ? { ...it, qty: q, rate: Math.round(unitRate * 100) / 100, amount: Math.round(unitRate * q * 100) / 100 }
+                            : it,
+                        );
+                        setPreview(recalculatePreviewTotals({ ...preview, data: { ...preview.data, items: nextItems } }));
+                      }}
+                      className="w-16 rounded-lg border border-[#DFD4C7] bg-[#F5F1EA] px-2 py-1 text-xs font-semibold text-[#292820]"
+                    />
+                    <span className="text-[11px] text-[#59554E]">{item.unit}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      aria-label={`Amount for ${item.name}`}
+                      value={item.amount || ''}
+                      placeholder="₹"
                       onChange={(e) => {
                         const val = Number(e.target.value) || 0;
                         const nextItems = (preview.data.items || []).map((it, i) =>
@@ -303,21 +338,24 @@ export default function VoiceCommandBar({
                             ? { ...it, amount: val, rate: Math.round((val / (it.qty || 1)) * 100) / 100 }
                             : it,
                         );
-                        const nextTotal = Math.round(nextItems.reduce((s, i) => s + i.amount, 0) * 100) / 100;
-                        setPreview({
-                          ...preview,
-                          englishSummary: `${preview.intent === 'udhaar' ? 'Udhaar' : 'Bill'} of ₹${nextTotal}${preview.data.customerName ? ` for ${preview.data.customerName}` : ''}`,
-                          data: {
-                            ...preview.data,
-                            items: nextItems,
-                            totalAmount: nextTotal,
-                            needsMoreInfo: nextItems.some((i) => i.amount <= 0),
-                          },
-                        });
+                        setPreview(recalculatePreviewTotals({ ...preview, data: { ...preview.data, items: nextItems } }));
                       }}
-                      className="w-28 rounded-lg border border-amber-400 bg-amber-50 px-2 py-1 text-xs font-bold text-[#292820]"
+                      className={`w-20 rounded-lg border px-2 py-1 text-xs font-bold text-[#294B38] ${
+                        item.amount > 0 ? 'border-[#DFD4C7] bg-white' : 'border-amber-400 bg-amber-50'
+                      }`}
                     />
-                  )}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item.name}`}
+                      onClick={() => {
+                        const nextItems = (preview.data.items || []).filter((_, i) => i !== idx);
+                        setPreview(recalculatePreviewTotals({ ...preview, data: { ...preview.data, items: nextItems } }));
+                      }}
+                      className="rounded-lg p-1 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mic, MicOff, X, Send, CheckCircle2, FileDown, QrCode, Sparkles, ArrowRight, Zap } from 'lucide-react';
+import { Mic, MicOff, X, Send, CheckCircle2, FileDown, QrCode, Sparkles, ArrowRight, Zap, Trash2 } from 'lucide-react';
 import UpiPaymentQr from './UpiPaymentQr';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../api/client';
 import { useSpeechInput } from '../voice/useSpeechInput';
 import type { FieldInvoice, KhataEntry, VoiceParseResult } from '../../shared/types';
 import { downloadEnglishInvoicePdf, downloadKhataBillPdf } from '../utils/pdfGenerator';
+import { applyVoiceEditToPreview, recalculatePreviewTotals } from '../utils/voicePreviewEditor';
 import { UI_TEXT } from '../i18n/translations';
 import VoiceSignatureOrb, { type VoiceOrbState } from './VoiceSignatureOrb';
 
@@ -184,6 +185,22 @@ export default function FloatingVoiceOrb({
     async (inputText?: string, isHandsFree = false) => {
       const text = (inputText ?? transcript).trim();
       if (!text) return;
+
+      if (user && preview) {
+        const edit = applyVoiceEditToPreview(text, preview);
+        if (edit) {
+          if (edit.confirmNow) {
+            await executeResult(preview);
+            return;
+          }
+          setPreview(edit.updated);
+          setStatusMsg(edit.message);
+          speakText(edit.message);
+          setTranscript('');
+          return;
+        }
+      }
+
       setBusy(true);
       setStatusMsg(null);
       setSavedBill(null);
@@ -384,17 +401,36 @@ export default function FloatingVoiceOrb({
               {preview.data.items && preview.data.items.length > 0 && (
                 <ul className="mt-2 space-y-1.5 rounded-lg border border-[#DFD4C7] bg-white p-2">
                   {preview.data.items.map((item, i) => (
-                    <li key={i} className="flex items-center justify-between gap-2">
-                      <span>
-                        {item.name} ({item.qty} {item.unit})
+                    <li key={i} className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="truncate font-medium text-[#292820]">
+                        {item.name}
                       </span>
-                      {item.amount > 0 ? (
-                        <span className="font-bold">₹{item.amount}</span>
-                      ) : (
+                      <div className="flex items-center gap-1">
                         <input
                           type="number"
-                          min={1}
-                          placeholder="₹ Price"
+                          min={0.25}
+                          step="any"
+                          aria-label={`Quantity for ${item.name}`}
+                          value={item.qty}
+                          onChange={(e) => {
+                            const q = Math.max(0.25, Number(e.target.value) || 1);
+                            const unitRate = item.rate > 0 ? item.rate : item.qty > 0 ? item.amount / item.qty : 0;
+                            const nextItems = (preview.data.items || []).map((it, idx2) =>
+                              idx2 === i
+                                ? { ...it, qty: q, rate: Math.round(unitRate * 100) / 100, amount: Math.round(unitRate * q * 100) / 100 }
+                                : it,
+                            );
+                            setPreview(recalculatePreviewTotals({ ...preview, data: { ...preview.data, items: nextItems } }));
+                          }}
+                          className="w-12 rounded border border-[#DFD4C7] bg-[#F5F1EA] px-1 py-0.5 text-[11px] font-semibold"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          aria-label={`Amount for ${item.name}`}
+                          value={item.amount || ''}
+                          placeholder="₹"
                           onChange={(e) => {
                             const val = Number(e.target.value) || 0;
                             const nextItems = (preview.data.items || []).map((it, idx2) =>
@@ -402,22 +438,24 @@ export default function FloatingVoiceOrb({
                                 ? { ...it, amount: val, rate: Math.round((val / (it.qty || 1)) * 100) / 100 }
                                 : it,
                             );
-                            const nextTotal =
-                              Math.round(nextItems.reduce((s, it2) => s + it2.amount, 0) * 100) / 100;
-                            setPreview({
-                              ...preview,
-                              englishSummary: `${preview.intent === 'udhaar' ? 'Udhaar' : 'Bill'} of ₹${nextTotal}${preview.data.customerName ? ` for ${preview.data.customerName}` : ''}`,
-                              data: {
-                                ...preview.data,
-                                items: nextItems,
-                                totalAmount: nextTotal,
-                                needsMoreInfo: nextItems.some((it2) => it2.amount <= 0),
-                              },
-                            });
+                            setPreview(recalculatePreviewTotals({ ...preview, data: { ...preview.data, items: nextItems } }));
                           }}
-                          className="w-20 rounded border border-amber-400 bg-amber-50 px-1.5 py-0.5 text-xs font-bold"
+                          className={`w-16 rounded border px-1.5 py-0.5 text-[11px] font-bold text-[#294B38] ${
+                            item.amount > 0 ? 'border-[#DFD4C7] bg-white' : 'border-amber-400 bg-amber-50'
+                          }`}
                         />
-                      )}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.name}`}
+                          onClick={() => {
+                            const nextItems = (preview.data.items || []).filter((_, idx2) => idx2 !== i);
+                            setPreview(recalculatePreviewTotals({ ...preview, data: { ...preview.data, items: nextItems } }));
+                          }}
+                          className="rounded p-0.5 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>

@@ -1704,7 +1704,7 @@ function fallbackParse(transcript, context) {
   }
   const firstName = context.userName ? context.userName.split(" ")[0] : "Partner";
   const isGreeting = /^(hey|hi|hello|namaste|namaskar)\b/i.test(lower.trim()) && lower.trim().split(/\s+/).length <= 5;
-  const isBusinessQuery = /\b(udhaar|sale|sales|profit|stock|inventory|baaki|kitna|batao|how much)\b/i.test(lower) && !/\b(naam|daal do|add kar|bill bana|rupay|rupaye|kaise|how to|log karna|likhna|steps|sikhao|naya staff)\b/i.test(lower) && /\?|kitna|kitni|kya|batao|check|how/i.test(lower);
+  const isBusinessQuery = /\b(udhaar|sale|sales|profit|stock|inventory|baaki|kitna|kitne|batao|how much|price|rate|daam|bhav)\b/i.test(lower) && !/\b(naam|daal do|add kar|bill bana|rupay|rupaye|kaise|how to|log karna|likhna|steps|sikhao|naya staff)\b/i.test(lower) && /\?|kitna|kitne|kitni|kya|batao|check|how|price|rate|daam|bhav/i.test(lower) || /\b(kitne\s+ki\s+hai|kitne\s+ka\s+hai|kya\s+rate\s+hai|price\s+kya\s+hai)\b/i.test(lower);
   if (isGreeting) {
     return {
       intent: "staff_learn",
@@ -1726,8 +1726,12 @@ function fallbackParse(transcript, context) {
     const matchedInv = inv.find(
       (item) => lower.split(/\s+/).some((w) => w.length > 2 && item.name.toLowerCase().includes(w))
     );
+    const isExplicitPriceAsk = /\b(price|rate|daam|bhav|kitne\s+ki|kitne\s+ka)\b/i.test(lower) && !/\b(udhaar|baaki|sales|profit)\b/i.test(lower);
+    const matchedCat = !matchedInv && isExplicitPriceAsk ? findBestCatalogMatch(lower) : null;
     if (matchedInv) {
-      answer = `${firstName} ji, ${matchedInv.name} ka current stock ${matchedInv.stock} ${matchedInv.unit} hai (Sell price \u20B9${matchedInv.sellPrice}/${matchedInv.unit}).`;
+      answer = `${firstName} ji, ${matchedInv.name} ka sell price \u20B9${matchedInv.sellPrice}/${matchedInv.unit} hai (Current stock: ${matchedInv.stock} ${matchedInv.unit}).`;
+    } else if (matchedCat) {
+      answer = `${firstName} ji, ${matchedCat.name} (${matchedCat.packSizeG}g) ka MRP \u20B9${matchedCat.priceInr} hai.`;
     } else if (/udhaar|baaki/i.test(lower)) {
       const topDebtors = khata.filter((k) => k.type === "udhaar" && k.totalAmount - (k.paidAmount ?? 0) > 0).slice(0, 3).map((k) => `${k.customerName}: \u20B9${k.totalAmount - (k.paidAmount ?? 0)}`).join(", ");
       answer = `${firstName} ji, total pending udhaar \u20B9${pendingUdhaar} hai.${topDebtors ? ` Top baaki: ${topDebtors}.` : ""}`;
