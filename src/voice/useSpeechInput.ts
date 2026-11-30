@@ -32,7 +32,7 @@ interface SpeechRecognitionInstance {
 }
 
 export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
-  const { voiceLang } = useAuth();
+  const { voiceLang, voiceName } = useAuth();
   const language = overrideLanguage ?? voiceLang;
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -166,6 +166,11 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
     const voices = window.speechSynthesis.getVoices();
     if (!voices.length) return null;
+
+    if (voiceName && voiceName !== 'auto') {
+      const manual = voices.find((v) => v.name === voiceName);
+      if (manual) return manual;
+    }
 
     const langLower = targetLang.toLowerCase();
     const langPrefix = langLower.split('-')[0];

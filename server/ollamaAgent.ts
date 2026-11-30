@@ -207,7 +207,24 @@ const HINDI_NUM_MAP: Record<string, string> = {
 };
 
 function normalizeHindiNumbers(text: string): string {
-  return text.replace(
+  // Convert Devanagari digits (०-९) to ASCII 0-9 and common Devanagari billing words to Hinglish
+  const devanagariDigits = '०१२३४५६७८९';
+  let out = text.replace(/[०-९]/g, (d) => String(devanagariDigits.indexOf(d)));
+  out = out
+    .replace(/रुपये|रुपए|रुपय/g, 'rupaye')
+    .replace(/उधार/g, 'udhaar')
+    .replace(/खाते|खाता/g, 'khate')
+    .replace(/बिल/g, 'bill')
+    .replace(/किलो/g, 'kilo')
+    .replace(/पैकेट/g, 'packet')
+    .replace(/बोरा/g, 'bora')
+    .replace(/लिखो/g, 'likho')
+    .replace(/करो/g, 'karo')
+    .replace(/बताओ/g, 'batao')
+    .replace(/कितने/g, 'kitne')
+    .replace(/के\s+नाम\s+पे/g, 'ke naam pe');
+
+  return out.replace(
     /(?<!\b(?:kar|kr|daal|dal|bhej|likh|de|le|jod)\s+)\b(ek|do|teen|char|paanch|panch|che|chhe|saat|aath|nau|das|aadha|adha|dedh|dhai)\b(?=\s+(?:kilo|kg|gram|gm|g|packet|packets|bora|carton|box|pcs|piece|litre|l|bottle|bottles|maggi|maggie|atta|aata|jeera|sugar|shakkar|cheeni|rice|chawal|oil|tel|milk|doodh|bread|egg|eggs|anda|ande)\b)/gi,
     (m) => HINDI_NUM_MAP[m.toLowerCase()] || m,
   );
@@ -464,7 +481,7 @@ ${sopContext}
 
 STRICT RULES (NEVER VIOLATE):
 1. NEVER invent, guess, or hallucinate item names, quantities, prices, or customer names that were NOT spoken by the user.
-2. ALWAYS respond in the user's Preferred Language (${context.language}) for "answer", "englishSummary", and "promptQuestion".
+2. ALWAYS respond in the user's Preferred Language (${context.language}) mixed naturally with English (e.g., Hinglish = Hindi+English, Marathish = Marathi+English, Tanglish = Tamil+English, etc.) for "answer", "englishSummary", and "promptQuestion". Understand code-mixed English + ${context.language} in both Roman and native Indian scripts.
 3. Understand BOTH "qty unit item price" (e.g. "2 kilo aata 80 rupaye") AND "price rupay ka item" (e.g. "90 rupay ka atta aur 80 rupay ka jeera rameshwar ke naam pe" -> Atta ₹90, Jeera ₹80, customerName: "Rameshwar", totalAmount: 170).
 4. Always calculate totalAmount as the exact sum of all item amounts.
 5. If user says "X ke naam pe" / "X ke udhaar" / "X ke khate", set customerName = "X". Use intent "udhaar" if udhaar/khate/credit/baaki/naam pe is mentioned, else "bill".

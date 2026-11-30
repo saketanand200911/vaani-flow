@@ -12,6 +12,8 @@ interface AuthContextValue {
   setUiLang: (lang: UiLang) => void;
   voiceLang: SupportedLanguage;
   setVoiceLang: (lang: SupportedLanguage) => void;
+  voiceName: string;
+  setVoiceName: (name: string) => void;
   micStatus: 'unknown' | 'granted' | 'denied';
   requestMicAccess: () => Promise<boolean>;
   login: (identifier: string, password: string) => Promise<UserProfile>;
@@ -47,6 +49,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [uiLang, setUiLang] = useState<UiLang>('en');
   const [voiceLang, setVoiceLang] = useState<SupportedLanguage>('Hinglish');
+  const [voiceName, setVoiceNameState] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.localStorage.getItem('vf_voice_name') || 'auto' : 'auto',
+  );
+  const setVoiceName = (name: string) => {
+    setVoiceNameState(name);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('vf_voice_name', name);
+    }
+  };
   const [micStatus, setMicStatus] = useState<'unknown' | 'granted' | 'denied'>('unknown');
 
   useEffect(() => {
@@ -195,6 +206,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUiLang,
         voiceLang,
         setVoiceLang,
+        voiceName,
+        setVoiceName,
         micStatus,
         requestMicAccess,
         login,

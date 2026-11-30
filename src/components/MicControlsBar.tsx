@@ -1,12 +1,33 @@
-import { Mic, CheckCircle2, Languages, Volume2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Mic, CheckCircle2, Languages, Volume2, AudioLines } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SUPPORTED_LANGUAGES } from '../../shared/tradeConfig';
 import { UI_LANGUAGES, UI_TEXT, type UiLang } from '../i18n/translations';
 import type { SupportedLanguage } from '../../shared/types';
 
 export default function MicControlsBar() {
-  const { micStatus, requestMicAccess, voiceLang, setVoiceLang, uiLang, setUiLang } = useAuth();
+  const { micStatus, requestMicAccess, voiceLang, setVoiceLang, voiceName, setVoiceName, uiLang, setUiLang } = useAuth();
   const t = UI_TEXT[uiLang];
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const loadVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      const sorted = [...list].sort((a, b) => {
+        const aIn = a.lang.toLowerCase().endsWith('-in') || /rishi|veena|isha|sangeeta|lekha|neerja|prabhat|हिन्दी/i.test(a.name);
+        const bIn = b.lang.toLowerCase().endsWith('-in') || /rishi|veena|isha|sangeeta|lekha|neerja|prabhat|हिन्दी/i.test(b.name);
+        if (aIn !== bIn) return aIn ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+      setVoices(sorted);
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, []);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -67,6 +88,27 @@ export default function MicControlsBar() {
           ))}
         </select>
       </div>
+
+      {voices.length > 0 && (
+        <div
+          title="Change Voice Speaker"
+          className="inline-flex items-center gap-1 rounded-full border border-[#B7A394] bg-[#FFFFFF] px-2.5 py-1 text-xs font-semibold text-[#292820]"
+        >
+          <AudioLines className="h-3 w-3 text-[#294B38]" />
+          <select
+            value={voiceName}
+            onChange={(e) => setVoiceName(e.target.value)}
+            className="max-w-[130px] truncate bg-transparent text-xs font-semibold text-[#292820] focus:outline-none"
+          >
+            <option value="auto">Voice: Auto (Indian)</option>
+            {voices.map((v) => (
+              <option key={`${v.name}-${v.lang}`} value={v.name}>
+                {v.name} ({v.lang})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </div>
   );
 }
