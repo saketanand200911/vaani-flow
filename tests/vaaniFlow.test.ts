@@ -64,8 +64,8 @@ test('Fallback parser handles Shopkeeper billing, Field Worker site materials, a
   });
   assert.equal(catalogBill.intent, 'bill');
   assert.equal(catalogBill.data.totalAmount, 60);
-  assert.equal(catalogBill.data.items?.[0].gstPercent, 18);
-  assert.equal(catalogBill.data.items?.[0].gstAmount, 10.8);
+  assert.equal(catalogBill.data.items?.[0].gstPercent, 0);
+  assert.equal(catalogBill.data.items?.[0].gstAmount, 0);
 
   const maggiForSharma = fallbackParse('1 maggi sharma ji ke liye', {
     role: 'shopkeeper',
@@ -621,6 +621,21 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(hindiNumParsed.intent, 'bill');
     assert.equal(hindiNumParsed.data.items?.[0]?.qty, 2);
     assert.equal(hindiNumParsed.data.totalAmount, 30);
+
+    // 18. "do packet maggie ke udhaar me dal" -> udhaar Rs 30, 0 extra GST on MRP
+    const maggiUdhaarRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transcript: 'do packet maggie ke udhaar me dal' }),
+    });
+    const maggiUdhaar = (await maggiUdhaarRes.json()) as {
+      intent: string;
+      data: { totalAmount?: number; items?: Array<{ qty: number; gstAmount?: number }> };
+    };
+    assert.equal(maggiUdhaar.intent, 'udhaar');
+    assert.equal(maggiUdhaar.data.items?.[0]?.qty, 2);
+    assert.equal(maggiUdhaar.data.totalAmount, 30);
+    assert.equal(maggiUdhaar.data.items?.[0]?.gstAmount ?? 0, 0);
   } finally {
     server.close();
   }

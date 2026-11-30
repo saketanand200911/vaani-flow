@@ -148,11 +148,8 @@ export function downloadKhataBillPdf(entry: KhataEntry, businessName: string) {
     y += 7;
   }
 
-  const finalGst = entry.gstTotal ?? Math.round(computedGst * 100) / 100;
-  const grandTotal =
-    entry.items.length > 0 && entry.totalAmount === computedSubtotal
-      ? Math.round((computedSubtotal + finalGst) * 100) / 100
-      : entry.totalAmount;
+  const finalGst = entry.gstTotal ?? 0;
+  const grandTotal = entry.totalAmount;
 
   y += 3;
   doc.line(14, y, 196, y);

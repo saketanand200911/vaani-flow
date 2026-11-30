@@ -49,7 +49,7 @@ export default function BillingPage() {
   const [qty, setQty] = useState('1');
   const [unit, setUnit] = useState('pcs');
   const [manualPrice, setManualPrice] = useState('');
-  const [gstPercent, setGstPercent] = useState(12);
+  const [gstPercent, setGstPercent] = useState(0);
   const [isLooseItem, setIsLooseItem] = useState(false);
   const [draftItems, setDraftItems] = useState<BillLineItem[]>([]);
   const [customerName, setCustomerName] = useState('Walk-in Customer');

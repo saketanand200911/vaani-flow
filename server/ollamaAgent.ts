@@ -921,31 +921,48 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     .trim();
   const normLower = normalizedTranscript.toLowerCase();
 
+  const NON_CUSTOMER_WORDS = /^(maggi|maggie|atta|aata|jeera|chawal|rice|cheeni|sugar|shakkar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel|milk|doodh|bread|butter|biscuit|biscuits|packet|packets|kilo|kg|gram|gm|g|pcs|litre|l|bottle|item|items|samaan|bill|udhaar|udhar|khata|khate)$/i;
   const custSuffixMatch = normalizedTranscript.match(
-    /([A-Za-z]+(?:\s+ji)?)\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i,
+    /([A-Za-z]+(?:\s+ji)?)\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi)/i,
   );
   const custPrefixMatch = normalizedTranscript.match(
     /\b(?:for|to|under|customer)\s+([A-Za-z]+(?:\s+ji)?)\s*$/i,
   );
-  const rawCust = (custSuffixMatch?.[1] || custPrefixMatch?.[1])?.trim();
+  const candidateSuffix = custSuffixMatch?.[1]?.trim();
+  const validSuffixCust =
+    candidateSuffix && !NON_CUSTOMER_WORDS.test(candidateSuffix.replace(/\s+ji$/i, ''))
+      ? candidateSuffix
+      : undefined;
+  const candidatePrefix = custPrefixMatch?.[1]?.trim();
+  const validPrefixCust =
+    candidatePrefix && !NON_CUSTOMER_WORDS.test(candidatePrefix.replace(/\s+ji$/i, ''))
+      ? candidatePrefix
+      : undefined;
+  const rawCust = validSuffixCust || validPrefixCust;
   const customerName = rawCust
     ? rawCust
         .split(/\s+/)
         .map((w) => (w.toLowerCase() === 'ji' ? 'ji' : w.charAt(0).toUpperCase() + w.slice(1)))
         .join(' ')
-    : /udhaar|khate|credit|baaki/i.test(normLower)
+    : /\b(udhaar|udhar|khate|credit|baaki|baki)\b/i.test(normLower)
       ? 'Regular Customer'
       : undefined;
 
   const isUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(normLower);
 
-  // Strip trailing customer phrase & split space-separated items (e.g. "1 packet maggi 2 kilo shakkar 20 ki")
-  const itemsSection = normalizedTranscript
-    .replace(
-      /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
+  // Strip trailing customer phrase (only if valid customer name) or trailing udhaar action words
+  let itemsSection = normalizedTranscript;
+  if (validSuffixCust) {
+    itemsSection = itemsSection.replace(
+      /,?\s*[A-Za-z]+(?:\s+ji)?\s+(?:ke\s+liye|ke\s+naam(?:\s+pe)?|ke\s+udhaar|ke\s+udhar|ke\s+khate|ka\s+bill|ke\s+bill|ka\s+udhaar|ka\s+khata|ki\s+parchi).*$/i,
       '',
-    )
-    .replace(/,?\s*\b(?:for|to|under|customer)\s+[A-Za-z]+(?:\s+ji)?\s*$/i, '')
+    );
+  }
+  if (validPrefixCust) {
+    itemsSection = itemsSection.replace(/,?\s*\b(?:for|to|under|customer)\s+[A-Za-z]+(?:\s+ji)?\s*$/i, '');
+  }
+  itemsSection = itemsSection
+    .replace(/\s+(?:ke|ka|ki)?\s*(?:udhaar|udhar|khate|khata|credit|baaki|baki)\b.*$/i, '')
     .replace(/\s+(?=\d+(?:\.\d+)?\s*(?:kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)\b)/gi, ', ')
     .trim();
 
@@ -1020,8 +1037,9 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
             : 0;
     const explicitAmount =
       explicitPrice !== null ? explicitPrice : Math.round(unitRate * qty * 100) / 100;
-    const gstPercent = isLoose ? 0 : (catalogHit?.gstPercent ?? 12);
-    const gstAmount = Math.round(((explicitAmount * gstPercent) / 100) * 100) / 100;
+    // Packaged retail MRP items already include GST (do not add extra GST on top of ₹15 MRP)
+    const gstPercent = 0;
+    const gstAmount = 0;
 
     items.push({
       name: invHit ? invHit.name : catalogHit ? catalogHit.name : translateItemName(rawName),

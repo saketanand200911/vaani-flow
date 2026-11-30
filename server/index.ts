@@ -703,8 +703,7 @@ export function createApp() {
 
       const gstTotal =
         Math.round(
-          items.reduce((s, i) => s + (i.gstAmount ?? Math.round(((i.amount * (i.gstPercent ?? 12)) / 100) * 100) / 100), 0) *
-            100,
+          items.reduce((s, i) => s + (i.gstAmount ?? 0), 0) * 100,
         ) / 100;
 
       const hasExplicitUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(parsed.transcript || '');
