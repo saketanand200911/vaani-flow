@@ -623,8 +623,18 @@ export default function LandingPage() {
       </section>
       </main>
 
-      <footer className="border-t border-[#DFD4C7] bg-[#F5F1EA] py-7 text-center text-xs font-medium text-[#77736B]">
-        VaaniFlow — Voice-First Business OS • Warm, Minimal &amp; Hands-Free
+      <footer className="border-t border-[#DFD4C7] bg-[#F5F1EA] px-4 py-8 text-center text-xs font-medium text-[#59554E]">
+        <div className="mx-auto max-w-5xl space-y-3">
+          <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-[#294B38]">
+            <Link to="/privacy" className="hover:underline">Privacy Policy</Link>
+            <Link to="/terms" className="hover:underline">Terms of Service</Link>
+            <Link to="/refund-policy" className="hover:underline">Refund Policy</Link>
+            <Link to="/cookies" className="hover:underline">Cookie Policy</Link>
+          </div>
+          <div>
+            VaaniFlow — Voice-First Business OS (India) • Support: support@vaaniflow.in
+          </div>
+        </div>
       </footer>
 
       <FloatingVoiceOrb hasBottomNav={false} />

@@ -57,6 +57,7 @@ export default function AuthPage() {
   const [voiceCmd, setVoiceCmd] = useState('');
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const [googleHighlighted, setGoogleHighlighted] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -621,6 +622,29 @@ export default function AuthPage() {
                   placeholder="••••••••"
                 />
               </div>
+            )}
+
+            {tab !== 'login' && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#DFD4C7] bg-[#F5F1EA] p-3 text-xs text-[#292820]">
+                <input
+                  type="checkbox"
+                  required
+                  checked={consentAccepted}
+                  onChange={(e) => setConsentAccepted(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#294B38]"
+                />
+                <span>
+                  I confirm I am <strong>18+ years old</strong> and agree to the{' '}
+                  <Link to="/privacy" className="font-bold text-[#294B38] underline">
+                    Privacy Policy
+                  </Link>{' '}
+                  and{' '}
+                  <Link to="/terms" className="font-bold text-[#294B38] underline">
+                    Terms of Service
+                  </Link>
+                  .
+                </span>
+              </label>
             )}
 
             <button

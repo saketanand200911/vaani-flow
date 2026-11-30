@@ -12,7 +12,7 @@ import { UI_TEXT } from '../i18n/translations';
 type SettingsTab = 'profile' | 'payments' | 'workspace';
 
 export default function SettingsPage() {
-  const { user, updateUser, uiLang } = useAuth();
+  const { user, updateUser, logout, uiLang } = useAuth();
   const t = UI_TEXT[uiLang];
   const navigate = useNavigate();
 
@@ -376,13 +376,31 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <div className="border-t border-[#E5E8E2] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E8E2] pt-4">
               <button
                 type="submit"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#294B38] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#203D2D]"
               >
                 <Save className="h-4 w-4" />
                 {saved ? t.saved : t.saveChanges}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      'Permanently delete your VaaniFlow account and all your stored data? This action cannot be undone.',
+                    )
+                  ) {
+                    return;
+                  }
+                  await apiFetch('/api/auth/account', { method: 'DELETE' });
+                  logout();
+                  navigate('/');
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+              >
+                Delete My Account &amp; Data
               </button>
             </div>
           </form>

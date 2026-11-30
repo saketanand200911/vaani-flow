@@ -570,6 +570,20 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
       }),
     });
     assert.equal(custOrderRes.status, 201);
+
+    // 15. Legal compliance endpoints: email unsubscribe & account data deletion
+    const unsubRes = await fetch(`${baseUrl}/api/email/unsubscribe?email=test@vaaniflow.in`);
+    assert.equal(unsubRes.status, 200);
+    const unsubHtml = await unsubRes.text();
+    assert.match(unsubHtml, /Unsubscribed/i);
+
+    const delRes = await fetch(`${baseUrl}/api/auth/account`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${custReg.token}` },
+    });
+    assert.equal(delRes.status, 200);
+    const delData = (await delRes.json()) as { deleted: boolean };
+    assert.equal(delData.deleted, true);
   } finally {
     server.close();
   }

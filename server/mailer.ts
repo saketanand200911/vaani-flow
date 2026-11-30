@@ -13,13 +13,14 @@ export interface EmailSendResult {
   error?: string;
 }
 
-function buildWelcomeHtml({ name, businessName, appUrl }: WelcomeEmailPayload): {
+function buildWelcomeHtml({ to, name, businessName, appUrl }: WelcomeEmailPayload): {
   subject: string;
   html: string;
   text: string;
 } {
   const baseUrl = appUrl.replace(/\/+$/, '');
   const customizeUrl = `${baseUrl}/onboarding`;
+  const unsubscribeUrl = `${baseUrl}/api/email/unsubscribe?email=${encodeURIComponent(to)}`;
   const subject = `Welcome to VaaniFlow, ${name}! Customize your workspace`;
 
   const html = `
@@ -43,12 +44,12 @@ function buildWelcomeHtml({ name, businessName, appUrl }: WelcomeEmailPayload): 
       <a href="${customizeUrl}" style="color: #294B38;">${customizeUrl}</a>
     </p>
     <hr style="border: none; border-top: 1px solid #E5E8E2; margin: 20px 0;" />
-    <p style="font-size: 11px; color: #8A928A; margin: 0;">
-      VaaniFlow — Voice-First Business OS • <a href="${baseUrl}" style="color: #294B38;">${baseUrl}</a>
+    <p style="font-size: 11px; color: #59554E; margin: 0;">
+      VaaniFlow — Voice-First Business OS • <a href="${baseUrl}" style="color: #294B38;">${baseUrl}</a> • <a href="${unsubscribeUrl}" style="color: #59554E;">Unsubscribe</a>
     </p>
   </div>`;
 
-  const text = `Namaste ${name}, welcome to VaaniFlow!\n\nYour workspace for ${businessName} is ready.\n\nOpen VaaniFlow & customize your workspace:\n${customizeUrl}\n\nVisit website: ${baseUrl}\n`;
+  const text = `Namaste ${name}, welcome to VaaniFlow!\n\nYour workspace for ${businessName} is ready.\n\nOpen VaaniFlow & customize your workspace:\n${customizeUrl}\n\nVisit website: ${baseUrl}\nUnsubscribe: ${unsubscribeUrl}\n`;
 
   return { subject, html, text };
 }

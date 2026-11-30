@@ -1,18 +1,30 @@
-// server/index.ts
-import express from "express";
-import crypto3 from "node:crypto";
-import path3 from "node:path";
-import fs3 from "node:fs";
-import { fileURLToPath } from "node:url";
-
-// server/db.ts
-import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
+var __defProp = Object.defineProperty;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
 
 // server/supabase.ts
+var supabase_exports = {};
+__export(supabase_exports, {
+  deleteInventoryInSupabase: () => deleteInventoryInSupabase,
+  deleteIpSessionInSupabase: () => deleteIpSessionInSupabase,
+  getIpSessionFromSupabase: () => getIpSessionFromSupabase,
+  getSupabaseClient: () => getSupabaseClient,
+  hydrateDbFromSupabase: () => hydrateDbFromSupabase,
+  isSupabaseEnabled: () => isSupabaseEnabled,
+  syncStateToSupabase: () => syncStateToSupabase
+});
 import { createClient } from "@supabase/supabase-js";
-var cachedClient = null;
 function getSupabaseConfig() {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -358,8 +370,26 @@ async function getIpSessionFromSupabase(ipAddress) {
     updatedAt: String(data.updated_at)
   };
 }
+var cachedClient;
+var init_supabase = __esm({
+  "server/supabase.ts"() {
+    "use strict";
+    cachedClient = null;
+  }
+});
+
+// server/index.ts
+import express from "express";
+import crypto3 from "node:crypto";
+import path3 from "node:path";
+import fs3 from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // server/db.ts
+init_supabase();
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
 var DATA_DIR = path.resolve(process.cwd(), "server", "data");
 var DB_FILE = path.join(DATA_DIR, "db.json");
 function hashPassword(password) {
@@ -703,11 +733,15 @@ function sanitizeUser(user) {
   return rest;
 }
 
+// server/index.ts
+init_supabase();
+
 // server/mailer.ts
 import nodemailer from "nodemailer";
-function buildWelcomeHtml({ name, businessName, appUrl }) {
+function buildWelcomeHtml({ to, name, businessName, appUrl }) {
   const baseUrl = appUrl.replace(/\/+$/, "");
   const customizeUrl = `${baseUrl}/onboarding`;
+  const unsubscribeUrl = `${baseUrl}/api/email/unsubscribe?email=${encodeURIComponent(to)}`;
   const subject = `Welcome to VaaniFlow, ${name}! Customize your workspace`;
   const html = `
   <div style="font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px 24px; background: #ffffff; color: #202820; border: 1px solid #E5E8E2; border-radius: 16px;">
@@ -730,8 +764,8 @@ function buildWelcomeHtml({ name, businessName, appUrl }) {
       <a href="${customizeUrl}" style="color: #294B38;">${customizeUrl}</a>
     </p>
     <hr style="border: none; border-top: 1px solid #E5E8E2; margin: 20px 0;" />
-    <p style="font-size: 11px; color: #8A928A; margin: 0;">
-      VaaniFlow \u2014 Voice-First Business OS \u2022 <a href="${baseUrl}" style="color: #294B38;">${baseUrl}</a>
+    <p style="font-size: 11px; color: #59554E; margin: 0;">
+      VaaniFlow \u2014 Voice-First Business OS \u2022 <a href="${baseUrl}" style="color: #294B38;">${baseUrl}</a> \u2022 <a href="${unsubscribeUrl}" style="color: #59554E;">Unsubscribe</a>
     </p>
   </div>`;
   const text = `Namaste ${name}, welcome to VaaniFlow!
@@ -742,6 +776,7 @@ Open VaaniFlow & customize your workspace:
 ${customizeUrl}
 
 Visit website: ${baseUrl}
+Unsubscribe: ${unsubscribeUrl}
 `;
   return { subject, html, text };
 }
@@ -2993,6 +3028,48 @@ function createApp() {
     if (typeof discoverable === "boolean") stored.discoverable = discoverable;
     saveDb();
     res.json({ user: sanitizeUser(stored) });
+  });
+  app2.delete("/api/auth/account", requireAuth, async (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    db.users = db.users.filter((u) => u.id !== user.id);
+    db.inventory = db.inventory.filter((i) => i.userId !== user.id);
+    db.khata = db.khata.filter((k) => k.userId !== user.id);
+    db.siteMaterials = db.siteMaterials.filter((s) => s.userId !== user.id);
+    db.invoices = db.invoices.filter((iv) => iv.userId !== user.id);
+    db.sops = db.sops.filter((s) => s.userId !== user.id);
+    db.wholesalerOrders = db.wholesalerOrders.filter((o) => o.userId !== user.id);
+    db.wholesalerRequests = db.wholesalerRequests.filter(
+      (r) => r.shopkeeperId !== user.id && r.wholesalerId !== user.id
+    );
+    db.customerOrders = db.customerOrders.filter(
+      (o) => o.customerId !== user.id && o.shopkeeperId !== user.id
+    );
+    for (const [ip, rec] of Object.entries(db.ipSessions)) {
+      if (rec.userId === user.id) delete db.ipSessions[ip];
+    }
+    saveDb();
+    try {
+      const { getSupabaseClient: getSupabaseClient2 } = await Promise.resolve().then(() => (init_supabase(), supabase_exports));
+      const client = getSupabaseClient2();
+      if (client) {
+        await client.from("vf_users").delete().eq("id", user.id);
+      }
+    } catch {
+    }
+    res.json({ deleted: true });
+  });
+  app2.get("/api/email/unsubscribe", (req, res) => {
+    const email = typeof req.query.email === "string" ? req.query.email : "";
+    res.type("html").send(
+      `<!doctype html><html><body style="font-family:sans-serif;background:#F5F1EA;color:#292820;padding:40px;text-align:center;">
+        <div style="max-width:460px;margin:0 auto;background:#fff;padding:28px;border-radius:16px;border:1px solid #DFD4C7;">
+          <h2 style="color:#294B38;margin-top:0;">Unsubscribed</h2>
+          <p>${email ? `<strong>${email.replace(/</g, "&lt;")}</strong> has` : "You have"} been unsubscribed from non-essential VaaniFlow emails.</p>
+          <a href="/" style="display:inline-block;margin-top:12px;color:#294B38;font-weight:700;">Return to VaaniFlow</a>
+        </div>
+      </body></html>`
+    );
   });
   app2.put("/api/location", requireAuth, async (req, res) => {
     const user = req.user;

@@ -17,6 +17,8 @@ import NearbyWholesalersPage from './pages/NearbyWholesalersPage';
 import WholesalerRequestsPage from './pages/WholesalerRequestsPage';
 import CustomerPortalPage from './pages/CustomerPortalPage';
 import CustomerOrdersPage from './pages/CustomerOrdersPage';
+import LegalPage from './pages/LegalPage';
+import CookieConsentBanner from './components/CookieConsentBanner';
 import FloatingVoiceOrb from './components/FloatingVoiceOrb';
 import HeroSculpture3D from './components/HeroSculpture3D';
 import TruckLoader, { AppSplashOverlay } from './components/TruckLoader';
@@ -144,9 +146,14 @@ export default function App() {
       <AppSplashOverlay visible={showSplash} />
       <BrowserRouter>
         <RouteSeoManager />
+        <CookieConsentBanner />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
+          <Route path="/refund-policy" element={<LegalPage doc="refund" />} />
+          <Route path="/cookies" element={<LegalPage doc="cookies" />} />
           <Route element={<ProtectedLayout />}>
             <Route path="/onboarding" element={<OnboardingPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />

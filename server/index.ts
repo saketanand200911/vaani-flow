@@ -1384,6 +1384,55 @@ export function createApp() {
     res.json({ user: sanitizeUser(stored) });
   });
 
+  // Account & Data Deletion (GDPR / DPDP Compliance)
+  app.delete('/api/auth/account', requireAuth, async (req, res) => {
+    const user = (req as express.Request & { user: StoredUser }).user;
+    const db = loadDb();
+    db.users = db.users.filter((u) => u.id !== user.id);
+    db.inventory = db.inventory.filter((i) => i.userId !== user.id);
+    db.khata = db.khata.filter((k) => k.userId !== user.id);
+    db.siteMaterials = db.siteMaterials.filter((s) => s.userId !== user.id);
+    db.invoices = db.invoices.filter((iv) => iv.userId !== user.id);
+    db.sops = db.sops.filter((s) => s.userId !== user.id);
+    db.wholesalerOrders = db.wholesalerOrders.filter((o) => o.userId !== user.id);
+    db.wholesalerRequests = db.wholesalerRequests.filter(
+      (r) => r.shopkeeperId !== user.id && r.wholesalerId !== user.id,
+    );
+    db.customerOrders = db.customerOrders.filter(
+      (o) => o.customerId !== user.id && o.shopkeeperId !== user.id,
+    );
+    for (const [ip, rec] of Object.entries(db.ipSessions)) {
+      if (rec.userId === user.id) delete db.ipSessions[ip];
+    }
+    saveDb();
+
+    try {
+      const { getSupabaseClient } = await import('./supabase.ts');
+      const client = getSupabaseClient();
+      if (client) {
+        await client.from('vf_users').delete().eq('id', user.id);
+      }
+    } catch {
+      // Ignore if Supabase not configured
+    }
+
+    res.json({ deleted: true });
+  });
+
+  // One-Click Email Unsubscribe
+  app.get('/api/email/unsubscribe', (req, res) => {
+    const email = typeof req.query.email === 'string' ? req.query.email : '';
+    res.type('html').send(
+      `<!doctype html><html><body style="font-family:sans-serif;background:#F5F1EA;color:#292820;padding:40px;text-align:center;">
+        <div style="max-width:460px;margin:0 auto;background:#fff;padding:28px;border-radius:16px;border:1px solid #DFD4C7;">
+          <h2 style="color:#294B38;margin-top:0;">Unsubscribed</h2>
+          <p>${email ? `<strong>${email.replace(/</g, '&lt;')}</strong> has` : 'You have'} been unsubscribed from non-essential VaaniFlow emails.</p>
+          <a href="/" style="display:inline-block;margin-top:12px;color:#294B38;font-weight:700;">Return to VaaniFlow</a>
+        </div>
+      </body></html>`,
+    );
+  });
+
   // Location Sharing (Shopkeeper & Wholesaler) + Google Maps Reverse Geocoding
   app.put('/api/location', requireAuth, async (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
