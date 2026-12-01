@@ -637,10 +637,12 @@ export function createApp() {
   // Core Multilingual Voice Engine (Gemini + Ollama + Fallback)
   app.post('/api/voice/parse', requireAuth, async (req, res) => {
     const user = (req as express.Request & { user: StoredUser }).user;
-    const { transcript, mode, language } = req.body as {
+    const { transcript, mode, language, role, subCategory } = req.body as {
       transcript?: string;
       mode?: 'workspace' | 'onboarding' | 'staff_learn';
       language?: SupportedLanguage;
+      role?: StoredUser['role'];
+      subCategory?: string;
     };
 
     if (!transcript || !transcript.trim()) {
@@ -661,9 +663,9 @@ export function createApp() {
       .map((k) => (isStaff ? { ...k, profitAmount: 0 } : k));
 
     const result = await parseVoiceCommand(transcript, {
-      role: owner.role,
+      role: role || owner.role,
       staffType: user.staffType,
-      subCategory: owner.subCategory,
+      subCategory: subCategory || owner.subCategory,
       language: language || user.language,
       mode: mode ?? 'workspace',
       sops: userSops,

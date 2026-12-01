@@ -1185,6 +1185,125 @@ function findBestCatalogMatch(spokenText) {
   return matches.length > 0 ? matches[0] : null;
 }
 
+// shared/tradeConfig.ts
+var TRADE_PRESETS = {
+  shopkeeper: {
+    role: "shopkeeper",
+    label: "Shop / Small Business",
+    subCategories: [
+      "Kirana / Grocery",
+      "Restaurant / Cafe / Dhaba",
+      "Bakery & Sweet Shop",
+      "Tea Stall / Fast Food",
+      "Salon & Parlour",
+      "Tailor & Boutique",
+      "Hardware & Paint",
+      "Medical / Chemist",
+      "Electronics & Mobile Repair",
+      "Stationery & Book Store",
+      "Dairy & Milk Booth",
+      "Fruits & Vegetables",
+      "Garments & Footwear",
+      "General Store"
+    ],
+    defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
+    voiceExamples: [
+      "2 kilo aata 80 rupaye, 250g jeera 90, Rameshwar ke udhaar mein daal do",
+      "450 into 12 plus 300 kitna hua?",
+      "50 packet Maggi stock mein add kar do",
+      "Naya staff hoon, udhaar kaise log karna hai?"
+    ]
+  },
+  wholesaler: {
+    role: "wholesaler",
+    label: "Wholesaler / Distributor",
+    subCategories: [
+      "FMCG & Kirana Distributor",
+      "Restaurant & HoReCa Supply",
+      "Grain, Pulses & Oil",
+      "Fruits & Veg Mandi",
+      "Hardware & Plumbing",
+      "Pharma Wholesale",
+      "Electronics & Spare Parts",
+      "Textiles & Garments"
+    ],
+    defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
+    voiceExamples: [
+      "20 bora chawal 24000, Gupta Traders ke khate mein likho",
+      "120 into 85 plus 1500 kitna hua?",
+      "100 carton tel inventory mein add karo"
+    ]
+  },
+  field_worker: {
+    role: "field_worker",
+    label: "Mechanic / Repair / Field",
+    subCategories: [
+      "AC / Appliance Mechanic",
+      "Auto / Bike Mechanic",
+      "Mobile & Laptop Repair",
+      "Electrician",
+      "Plumber",
+      "Carpenter",
+      "Painter",
+      "Site Contractor",
+      "Welder & Fabrication",
+      "Home Cleaning & Pest Control"
+    ],
+    defaultModules: ["site_materials", "field_invoice", "calculator", "staff_learning"],
+    voiceExamples: [
+      "Andheri site pe 2 copper pipe aur 1 capacitor kal mangwana hai",
+      "Mr Sharma ke ghar AC gas refill 1500, capacitor 600, service charge 400",
+      "AC gas refill ke safety steps kya hain?"
+    ]
+  },
+  customer: {
+    role: "customer",
+    label: "Customer (Shop Nearby)",
+    subCategories: ["Daily Grocery & Essentials", "Pharmacy & Health", "Food & Beverages", "Home & Hardware"],
+    defaultModules: ["calculator"],
+    voiceExamples: [
+      "Aas paas 2 packet Maggi kis dukaan pe milega?",
+      "1 kilo atta aur 1 litre tel order karo"
+    ]
+  }
+};
+function getVoiceExamplesForTrade(role, subCategory) {
+  const sub = (subCategory || "").toLowerCase();
+  if (/restaurant|cafe|dhaba|bakery|tea|fast food/i.test(sub)) {
+    return [
+      "2 masala dosa 160, 1 cold coffee 80, Table 4 ka bill",
+      "10 kilo paneer wholesaler ko bhejna hai",
+      "450 into 12 plus 300 kitna hua?",
+      "Naya staff hoon, udhaar kaise log karna hai?"
+    ];
+  }
+  if (/mechanic|repair|electrician|plumber|carpenter|welder|auto|bike|mobile|ac/i.test(sub)) {
+    return [
+      "Mr Sharma ke ghar AC gas refill 1500, service charge 400",
+      "1 clutch plate 450, labour 300, Rahul ke udhaar mein daal do",
+      "2 copper pipe aur 1 capacitor kal mangwana hai",
+      "450 into 12 plus 300 kitna hua?"
+    ];
+  }
+  if (/salon|parlour|tailor|boutique/i.test(sub)) {
+    return [
+      "1 haircut 200, 1 facial 600, Priya ji ka bill",
+      "2 blouse stitching 900, Meena ke udhaar mein daal do",
+      "450 into 12 plus 300 kitna hua?",
+      "Naya staff hoon, udhaar kaise log karna hai?"
+    ];
+  }
+  if (/medical|chemist|pharma/i.test(sub)) {
+    return [
+      "2 strip paracetamol 60, 1 cough syrup 110",
+      "50 strip Dolo stock mein add kar do",
+      "450 into 12 plus 300 kitna hua?",
+      "Naya staff hoon, udhaar kaise log karna hai?"
+    ];
+  }
+  return TRADE_PRESETS[role]?.voiceExamples ?? TRADE_PRESETS.shopkeeper.voiceExamples;
+}
+
 // server/ollamaAgent.ts
 var OLLAMA_BASE_URL = process.env.OLLAMA_URL || "http://localhost:11434";
 var PREFERRED_MODEL = process.env.OLLAMA_MODEL || "";
@@ -1361,6 +1480,9 @@ async function parseVoiceCommand(transcript, context) {
     return deterministic;
   }
   if (deterministic.intent === "wholesaler_order" && deterministic.data.items && deterministic.data.items.length > 0) {
+    return deterministic;
+  }
+  if (deterministic.intent === "field_invoice" && (deterministic.data.totalAmount ?? 0) > 0) {
     return deterministic;
   }
   const applyPostGuards = (aiResult) => {
@@ -1941,37 +2063,47 @@ function fallbackParse(transcript, context) {
       }
     };
   }
-  if (context.role === "field_worker") {
-    const custMatch = transcript.match(/(?:mr\.?|mrs\.?|shri)?\s*([A-Z][a-z]+)\s+(?:ke ghar|site|ka|ki)/i);
+  if (context.role === "field_worker" && !/\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(lower)) {
+    const custMatch = transcript.match(/(?:mr\.?|mrs\.?|shri)?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:ke ghar|site|ka|ki)/i);
     const customerName2 = custMatch ? custMatch[1] : "Walk-in Customer";
-    const numberParts = [...transcript.matchAll(/([a-zA-Z\s]+?)\s+(\d{2,6})\b/gi)];
+    const bodyForItems = transcript.replace(/^.*?\b(?:ke ghar|site)\b\s*/i, "");
+    const numberParts = [...bodyForItems.matchAll(/([a-zA-Z0-9\s/-]+?)\s+(\d{2,6})\b/gi)];
     let laborCharge = 0;
     const items2 = [];
     for (const part of numberParts) {
-      const label = part[1].replace(/.*?(ke ghar|and|aur|,)/i, "").trim();
+      let label = part[1].replace(/.*?(ke ghar|and|aur|,)/i, "").trim();
+      let qty = 1;
+      const qtyPrefix = label.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+      if (qtyPrefix) {
+        qty = Number(qtyPrefix[1]);
+        label = qtyPrefix[2].trim();
+      }
       const amt = Number(part[2]);
       if (/service|labour|labor|majdoori|visit/i.test(label)) {
         laborCharge += amt;
       } else if (label.length > 1) {
-        items2.push({ name: translateItemName(label), qty: 1, unit: "job", rate: amt, amount: amt });
+        const rate = Math.round(amt / qty * 100) / 100;
+        items2.push({ name: translateItemName(label), qty, unit: "job", rate, amount: amt });
       }
     }
     const itemsTotal = items2.reduce((sum, i) => sum + i.amount, 0);
     const totalAmount = itemsTotal + laborCharge;
-    return {
-      intent: "field_invoice",
-      engine: "fallback",
-      transcript,
-      englishSummary: `English PDF Invoice for ${customerName2} (Total \u20B9${totalAmount})`,
-      confidence: 0.9,
-      data: {
-        customerName: customerName2,
-        siteName: `${customerName2} Residence`,
-        items: items2,
-        laborCharge,
-        totalAmount
-      }
-    };
+    if (totalAmount > 0) {
+      return {
+        intent: "field_invoice",
+        engine: "fallback",
+        transcript,
+        englishSummary: `English PDF Invoice for ${customerName2} (Total \u20B9${totalAmount})`,
+        confidence: 0.9,
+        data: {
+          customerName: customerName2,
+          siteName: `${customerName2} Residence`,
+          items: items2,
+          laborCharge,
+          totalAmount
+        }
+      };
+    }
   }
   const normalizedTranscript = transcript.replace(/\baue\b/gi, "aur").replace(/₹/g, " rupay ").replace(/\s+/g, " ").trim();
   const normLower = normalizedTranscript.toLowerCase();
@@ -1998,7 +2130,7 @@ function fallbackParse(transcript, context) {
   const rawCust = validSuffixCust || validPrefixCust;
   const customerName = rawCust ? rawCust.split(/\s+/).map((w) => w.toLowerCase() === "ji" ? "ji" : w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : /\b(udhaar|udhar|khate|credit|baaki|baki)\b/i.test(normLower) ? "Regular Customer" : void 0;
   const isUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(normLower);
-  let itemsSection = normalizedTranscript;
+  let itemsSection = normalizedTranscript.replace(/^(?:(?:mr\.?|mrs\.?|shri)\s+)?[A-Za-z]+(?:\s+[A-Za-z]+)?\s+(?:ke\s+ghar|ki\s+dukaan|ke\s+yahan)\s+/i, "");
   if (validSuffixCust) {
     const escapedCust = validSuffixCust.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     itemsSection = itemsSection.replace(
@@ -2021,7 +2153,10 @@ function fallbackParse(transcript, context) {
       /^(\d+(?:\.\d+)?)\s+([a-zA-Z0-9&\s]{2,30}?)\s+(?:ke|ka|ki)?\s*(packet|packets|pcs|piece|pieces|kilo|kg|bora|box|bottles?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i
     );
     const qtyFirst = clause.match(
-      /^(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)?\s*([a-zA-Z&\s]{2,30}?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i
+      /^(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l|plate|plates|cup|cups|job|jobs)?\s*([a-zA-Z&\s/-]{2,35}?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i
+    );
+    const nameAndPrice = clause.match(
+      /^([a-zA-Z][a-zA-Z0-9&\s/-]{1,38}?)\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?$/i
     );
     let qty = 1;
     let unit = "pcs";
@@ -2040,6 +2175,11 @@ function fallbackParse(transcript, context) {
       unit = qtyFirst[2] || "pcs";
       rawName = qtyFirst[3].trim();
       if (qtyFirst[4]) explicitPrice = Number(qtyFirst[4]);
+    } else if (nameAndPrice) {
+      qty = 1;
+      unit = "pcs";
+      rawName = nameAndPrice[1].trim();
+      explicitPrice = Number(nameAndPrice[2]);
     } else {
       continue;
     }
@@ -2068,7 +2208,8 @@ function fallbackParse(transcript, context) {
   const fallbackTotal = Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100;
   const unpriced = items.filter((i) => i.amount <= 0);
   const needsPrice = items.length === 0 || unpriced.length > 0 || fallbackTotal <= 0;
-  const promptQuestion = needsPrice ? unpriced.length > 0 ? `${unpriced.map((u) => u.name).join(", ")} ka rate/price kitna hai? Neeche price daalkar Confirm karein.` : 'Item aur uska rate/price batayein (jaise: "2 packet maggi" ya "1 kilo aata 40 rupay").' : void 0;
+  const tradeSample = getVoiceExamplesForTrade(context.role, context.subCategory)[0] || "2 kilo aata 80 rupaye";
+  const promptQuestion = needsPrice ? unpriced.length > 0 ? `${unpriced.map((u) => u.name).join(", ")} ka rate/price kitna hai? Neeche price daalkar Confirm karein.` : `Item aur uska rate/price batayein (jaise: "${tradeSample}").` : void 0;
   return {
     intent: isUdhaar ? "udhaar" : "bill",
     engine: "fallback",
@@ -2085,89 +2226,6 @@ function fallbackParse(transcript, context) {
     }
   };
 }
-
-// shared/tradeConfig.ts
-var TRADE_PRESETS = {
-  shopkeeper: {
-    role: "shopkeeper",
-    label: "Shop / Small Business",
-    subCategories: [
-      "Kirana / Grocery",
-      "Restaurant / Cafe / Dhaba",
-      "Bakery & Sweet Shop",
-      "Tea Stall / Fast Food",
-      "Salon & Parlour",
-      "Tailor & Boutique",
-      "Hardware & Paint",
-      "Medical / Chemist",
-      "Electronics & Mobile Repair",
-      "Stationery & Book Store",
-      "Dairy & Milk Booth",
-      "Fruits & Vegetables",
-      "Garments & Footwear",
-      "General Store"
-    ],
-    defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
-    voiceExamples: [
-      "2 kilo aata 80 rupaye, 250g jeera 90, Rameshwar ke udhaar mein daal do",
-      "450 into 12 plus 300 kitna hua?",
-      "50 packet Maggi stock mein add kar do",
-      "Naya staff hoon, udhaar kaise log karna hai?"
-    ]
-  },
-  wholesaler: {
-    role: "wholesaler",
-    label: "Wholesaler / Distributor",
-    subCategories: [
-      "FMCG & Kirana Distributor",
-      "Restaurant & HoReCa Supply",
-      "Grain, Pulses & Oil",
-      "Fruits & Veg Mandi",
-      "Hardware & Plumbing",
-      "Pharma Wholesale",
-      "Electronics & Spare Parts",
-      "Textiles & Garments"
-    ],
-    defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
-    voiceExamples: [
-      "20 bora chawal 24000, Gupta Traders ke khate mein likho",
-      "120 into 85 plus 1500 kitna hua?",
-      "100 carton tel inventory mein add karo"
-    ]
-  },
-  field_worker: {
-    role: "field_worker",
-    label: "Mechanic / Repair / Field",
-    subCategories: [
-      "AC / Appliance Mechanic",
-      "Auto / Bike Mechanic",
-      "Mobile & Laptop Repair",
-      "Electrician",
-      "Plumber",
-      "Carpenter",
-      "Painter",
-      "Site Contractor",
-      "Welder & Fabrication",
-      "Home Cleaning & Pest Control"
-    ],
-    defaultModules: ["site_materials", "field_invoice", "calculator", "staff_learning"],
-    voiceExamples: [
-      "Andheri site pe 2 copper pipe aur 1 capacitor kal mangwana hai",
-      "Mr Sharma ke ghar AC gas refill 1500, capacitor 600, service charge 400",
-      "AC gas refill ke safety steps kya hain?"
-    ]
-  },
-  customer: {
-    role: "customer",
-    label: "Customer (Shop Nearby)",
-    subCategories: ["Daily Grocery & Essentials", "Pharmacy & Health", "Food & Beverages", "Home & Hardware"],
-    defaultModules: ["calculator"],
-    voiceExamples: [
-      "Aas paas 2 packet Maggi kis dukaan pe milega?",
-      "1 kilo atta aur 1 litre tel order karo"
-    ]
-  }
-};
 
 // server/index.ts
 try {
@@ -2641,7 +2699,7 @@ function createApp() {
   });
   app2.post("/api/voice/parse", requireAuth, async (req, res) => {
     const user = req.user;
-    const { transcript, mode, language } = req.body;
+    const { transcript, mode, language, role, subCategory } = req.body;
     if (!transcript || !transcript.trim()) {
       res.status(400).json({ error: "Transcript is required." });
       return;
@@ -2654,9 +2712,9 @@ function createApp() {
     const userInventory = db.inventory.filter((i) => i.userId === ownerId).map((i) => isStaff ? { ...i, costPrice: 0 } : i);
     const userKhata = db.khata.filter((k) => k.userId === ownerId).map((k) => isStaff ? { ...k, profitAmount: 0 } : k);
     const result = await parseVoiceCommand(transcript, {
-      role: owner.role,
+      role: role || owner.role,
       staffType: user.staffType,
-      subCategory: owner.subCategory,
+      subCategory: subCategory || owner.subCategory,
       language: language || user.language,
       mode: mode ?? "workspace",
       sops: userSops,

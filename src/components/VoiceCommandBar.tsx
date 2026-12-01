@@ -74,7 +74,13 @@ export default function VoiceCommandBar({
     try {
       const res = await apiFetch<VoiceParseResult>('/api/voice/parse', {
         method: 'POST',
-        body: JSON.stringify({ transcript: text, mode: 'workspace', language }),
+        body: JSON.stringify({
+          transcript: text,
+          mode: 'workspace',
+          language,
+          role,
+          subCategory: user?.subCategory,
+        }),
       });
       if (res.intent === 'navigate' && res.data.route) {
         setStatusMsg(res.englishSummary);

@@ -10,6 +10,7 @@ import type {
   VoiceParseResult,
 } from '../shared/types.ts';
 import { findBestCatalogMatch, searchCatalog } from './catalog.ts';
+import { getVoiceExamplesForTrade } from '../shared/tradeConfig.ts';
 
 const OLLAMA_BASE_URL = process.env.OLLAMA_URL || 'http://localhost:11434';
 const PREFERRED_MODEL = process.env.OLLAMA_MODEL || '';
@@ -258,6 +259,9 @@ export async function parseVoiceCommand(
     return deterministic;
   }
   if (deterministic.intent === 'wholesaler_order' && deterministic.data.items && deterministic.data.items.length > 0) {
+    return deterministic;
+  }
+  if (deterministic.intent === 'field_invoice' && (deterministic.data.totalAmount ?? 0) > 0) {
     return deterministic;
   }
 
@@ -1036,40 +1040,50 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     };
   }
 
-  // 6. Field Worker End-of-Job Invoice
-  if (context.role === 'field_worker') {
-    const custMatch = transcript.match(/(?:mr\.?|mrs\.?|shri)?\s*([A-Z][a-z]+)\s+(?:ke ghar|site|ka|ki)/i);
+  // 6. Field Worker End-of-Job Invoice (skip to universal udhaar/billing if udhaar/khata is explicitly requested)
+  if (context.role === 'field_worker' && !/\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(lower)) {
+    const custMatch = transcript.match(/(?:mr\.?|mrs\.?|shri)?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:ke ghar|site|ka|ki)/i);
     const customerName = custMatch ? custMatch[1] : 'Walk-in Customer';
-    const numberParts = [...transcript.matchAll(/([a-zA-Z\s]+?)\s+(\d{2,6})\b/gi)];
+    const bodyForItems = transcript.replace(/^.*?\b(?:ke ghar|site)\b\s*/i, '');
+    const numberParts = [...bodyForItems.matchAll(/([a-zA-Z0-9\s/-]+?)\s+(\d{2,6})\b/gi)];
 
     let laborCharge = 0;
     const items = [];
     for (const part of numberParts) {
-      const label = part[1].replace(/.*?(ke ghar|and|aur|,)/i, '').trim();
+      let label = part[1].replace(/.*?(ke ghar|and|aur|,)/i, '').trim();
+      let qty = 1;
+      const qtyPrefix = label.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+      if (qtyPrefix) {
+        qty = Number(qtyPrefix[1]);
+        label = qtyPrefix[2].trim();
+      }
       const amt = Number(part[2]);
       if (/service|labour|labor|majdoori|visit/i.test(label)) {
         laborCharge += amt;
       } else if (label.length > 1) {
-        items.push({ name: translateItemName(label), qty: 1, unit: 'job', rate: amt, amount: amt });
+        const rate = Math.round((amt / qty) * 100) / 100;
+        items.push({ name: translateItemName(label), qty, unit: 'job', rate, amount: amt });
       }
     }
     const itemsTotal = items.reduce((sum, i) => sum + i.amount, 0);
     const totalAmount = itemsTotal + laborCharge;
 
-    return {
-      intent: 'field_invoice',
-      engine: 'fallback',
-      transcript,
-      englishSummary: `English PDF Invoice for ${customerName} (Total ₹${totalAmount})`,
-      confidence: 0.9,
-      data: {
-        customerName,
-        siteName: `${customerName} Residence`,
-        items,
-        laborCharge,
-        totalAmount,
-      },
-    };
+    if (totalAmount > 0) {
+      return {
+        intent: 'field_invoice',
+        engine: 'fallback',
+        transcript,
+        englishSummary: `English PDF Invoice for ${customerName} (Total ₹${totalAmount})`,
+        confidence: 0.9,
+        data: {
+          customerName,
+          siteName: `${customerName} Residence`,
+          items,
+          laborCharge,
+          totalAmount,
+        },
+      };
+    }
   }
 
   // 7. Shopkeeper / Wholesaler Rush-Hour Billing & Udhaar
@@ -1112,8 +1126,8 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
 
   const isUdhaar = /\b(udhaar|udhar|khate|khata\s+mein|credit|baaki|baki)\b/i.test(normLower);
 
-  // Strip trailing customer phrase (only if valid customer name) or trailing udhaar action words
-  let itemsSection = normalizedTranscript;
+  // Strip leading "Mr Sharma ke ghar " prefix and trailing customer/udhaar phrase
+  let itemsSection = normalizedTranscript.replace(/^(?:(?:mr\.?|mrs\.?|shri)\s+)?[A-Za-z]+(?:\s+[A-Za-z]+)?\s+(?:ke\s+ghar|ki\s+dukaan|ke\s+yahan)\s+/i, '');
   if (validSuffixCust) {
     const escapedCust = validSuffixCust.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     itemsSection = itemsSection.replace(
@@ -1156,9 +1170,13 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
     const itemBeforeUnit = clause.match(
       /^(\d+(?:\.\d+)?)\s+([a-zA-Z0-9&\s]{2,30}?)\s+(?:ke|ka|ki)?\s*(packet|packets|pcs|piece|pieces|kilo|kg|bora|box|bottles?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i,
     );
-    // Pattern B2 (qty + unit + item): "2 kilo aata 80 rupaye", "250g jeera 90", "3 packet maggi"
+    // Pattern B2 (qty + unit + item): "2 kilo aata 80 rupaye", "250g jeera 90", "3 packet maggi", "1 clutch plate 450"
     const qtyFirst = clause.match(
-      /^(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)?\s*([a-zA-Z&\s]{2,30}?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i,
+      /^(\d+(?:\.\d+)?)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l|plate|plates|cup|cups|job|jobs)?\s*([a-zA-Z&\s/-]{2,35}?)(?:\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?)?$/i,
+    );
+    // Pattern C (item/service + price without leading qty): "AC gas refill 1500", "service charge 400", "haircut 150", "oil change 350"
+    const nameAndPrice = clause.match(
+      /^([a-zA-Z][a-zA-Z0-9&\s/-]{1,38}?)\s+(\d+(?:\.\d+)?)\s*(?:rupaye?|rupya|rupees?|rs\.?)?$/i,
     );
 
     let qty = 1;
@@ -1179,6 +1197,11 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
       unit = qtyFirst[2] || 'pcs';
       rawName = qtyFirst[3].trim();
       if (qtyFirst[4]) explicitPrice = Number(qtyFirst[4]);
+    } else if (nameAndPrice) {
+      qty = 1;
+      unit = 'pcs';
+      rawName = nameAndPrice[1].trim();
+      explicitPrice = Number(nameAndPrice[2]);
     } else {
       continue;
     }
@@ -1220,10 +1243,11 @@ export function fallbackParse(transcript: string, context: VoiceParseContext): V
   const fallbackTotal = Math.round(items.reduce((s, i) => s + i.amount, 0) * 100) / 100;
   const unpriced = items.filter((i) => i.amount <= 0);
   const needsPrice = items.length === 0 || unpriced.length > 0 || fallbackTotal <= 0;
+  const tradeSample = getVoiceExamplesForTrade(context.role, context.subCategory)[0] || '2 kilo aata 80 rupaye';
   const promptQuestion = needsPrice
     ? unpriced.length > 0
       ? `${unpriced.map((u) => u.name).join(', ')} ka rate/price kitna hai? Neeche price daalkar Confirm karein.`
-      : 'Item aur uska rate/price batayein (jaise: "2 packet maggi" ya "1 kilo aata 40 rupay").'
+      : `Item aur uska rate/price batayein (jaise: "${tradeSample}").`
     : undefined;
 
   return {

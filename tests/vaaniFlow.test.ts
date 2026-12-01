@@ -757,6 +757,41 @@ test('End-to-end API: register, voice onboarding, billing, khata date filter, fi
     assert.equal(guptaParsed.intent, 'udhaar');
     assert.equal(guptaParsed.data.customerName, 'Gupta Traders');
     assert.equal(guptaParsed.data.totalAmount, 24000);
+
+    // 24. Non-Kirana portals: AC Mechanic (field_worker), Bike Mechanic udhaar, Salon service without qty
+    const acRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        transcript: 'Mr Sharma ke ghar AC gas refill 1500, service charge 400',
+        role: 'field_worker',
+        subCategory: 'AC / Appliance Mechanic',
+      }),
+    });
+    const acParsed = (await acRes.json()) as {
+      intent: string;
+      data: { totalAmount?: number; laborCharge?: number; items?: Array<{ amount: number }> };
+    };
+    assert.equal(acParsed.intent, 'field_invoice');
+    assert.equal(acParsed.data.totalAmount, 1900);
+    assert.equal(acParsed.data.laborCharge, 400);
+
+    const salonRes = await fetch(`${baseUrl}/api/voice/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        transcript: 'haircut 150, beard trim 80',
+        role: 'shopkeeper',
+        subCategory: 'Salon / Beauty Parlour',
+      }),
+    });
+    const salonParsed = (await salonRes.json()) as {
+      intent: string;
+      data: { totalAmount?: number; items?: Array<{ name: string; amount: number }> };
+    };
+    assert.equal(salonParsed.intent, 'bill');
+    assert.equal(salonParsed.data.totalAmount, 230);
+    assert.equal(salonParsed.data.items?.length, 2);
   } finally {
     server.close();
   }
